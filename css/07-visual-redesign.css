@@ -696,3 +696,22 @@ body.dark-mode .br-stat-unready { color: #FF9A9A !important; }
 .sidebar .nav-item[data-tab="audit"] svg{color:#CBD5E1;background:rgba(148,163,184,.13)}
 /* التبويب النشط: زود اللمعة بدون تغيير اللون */
 .sidebar .nav-item.active svg{filter:drop-shadow(0 0 5px currentColor)}
+
+/* ============================================================
+   كل صفوف الجداول في سطر واحد — في كل التبويبات
+   النص ما يلتفّش جوّه الخلية، والجدول بيتتمرر أفقياً لو احتاج
+   (شريط تمرير تحت = مقبول حسب طلب المستخدم).
+   ============================================================ */
+.fleet-table tbody td,
+.fleet-table tbody th,
+.rp-table tbody td,
+.table-scroll tbody td,
+.table-scroll tbody th,
+.pay-cell,
+.ren-data-cell{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;vertical-align:middle!important}
+/* أزرار الإجراءات في سطر واحد من غير لفّ */
+.row-actions,
+.fleet-table .row-actions,
+.table-scroll .row-actions{flex-wrap:nowrap!important;white-space:nowrap!important;min-width:max-content}
+/* خلايا الملاحظات اللي كانت بتستخدم textarea/input تتحول لنص سطر واحد */
+.pay-note-input,.ren-note-input,.fu-note-input{max-width:220px;text-overflow:ellipsis}

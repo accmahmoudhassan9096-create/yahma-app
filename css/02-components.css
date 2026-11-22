@@ -707,14 +707,11 @@ body.dark-mode .br-name-btn{color:#7FD1CC}
 .ren-note-input[readonly],.fu-note-input[readonly],.pay-note-input[readonly]{background:transparent;border-color:transparent;cursor:default}
 .ren-note-input.saving,.fu-note-input.saving,.pay-note-input.saving{opacity:.55}
 /* خلايا بيانات السيارة عبر دورة الفحص والدفع — عرض بس.
-  Values come from the uploaded Excel sheet or the edit dialog, never
-   typed into the table, so these are plain cells: a shared class so
-   number-ish columns line up and long values wrap instead of blowing
-   the column out. No :focus, no [readonly], no .saving — those were
-   for the input version and would be dead rules now. */
+   كل صف في سطر واحد زي باقي التبويبات — الجدول بيتتمرر أفقياً لو احتاج،
+   من غير لفّ للنص جوّه الخلية (ده اللي كان بيخلي الصف يطلع أكتر من سطر). */
 .pay-cell,.ren-data-cell{
   font-size:12.5px;font-variant-numeric:tabular-nums;
-  color:inherit;white-space:normal;word-break:break-word;min-width:110px;
+  color:inherit;white-space:nowrap!important;word-break:normal;min-width:110px;
 }
 .ren-data-cell{font-family:inherit}
 /* المتاح مقابل المؤجر في الرئيسية */
