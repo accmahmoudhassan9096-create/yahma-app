@@ -89,7 +89,7 @@ function renderRenewedInspections(content){
   ${paymentsSyncWarningHtml()}
   ${payBulkBarFor('renewed')}
   <div class="table-scroll"><table class="fleet-table" id="pay-table-renewed"><thead><tr>
-    ${payCheckHeader('renewed',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th><th>الفرع</th><th>الرقم التسلسلي</th><th>رقم الحاسب</th><th>اسم المالك</th><th>تاريخ الطلب</th><th>تاريخ الدفع</th><th>تاريخ التجديد</th><th>الرخصة الجديدة</th><th>الحالة</th><th>ملاحظات</th><th>المستخدم</th><th>إجراء</th>
+    ${payCheckHeader('renewed',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th>${modelTh()}<th>الفرع</th><th>الرقم التسلسلي</th><th>رقم الحاسب</th><th>اسم المالك</th><th>تاريخ الطلب</th><th>تاريخ الدفع</th><th>تاريخ التجديد</th><th>الرخصة الجديدة</th><th>الحالة</th><th>ملاحظات</th><th>المستخدم</th><th>إجراء</th>
   </tr></thead><tbody id="pay-tbody-renewed">
   </tbody></table></div>`;
 
@@ -107,7 +107,7 @@ function renderRenewedInspections(content){
       if (activeRQ === 'needs-license' && !needsLicense({car})) return false;
 
       if (q) {
-        const hay = [car.plate, item.plate, car.branch, item.branch, car.serial, car.accountNo, car.ownerNumber, car.owner, car.companyName, car.licenseExpiry, car.notes, formatArabicDate(stamp), resolveItemUserName(item)].map(v => String(v || '').toLowerCase()).join(' ');
+        const hay = [car.plate, item.plate, car.branch, item.branch, car.model, car.serial, car.accountNo, car.ownerNumber, car.owner, car.companyName, car.licenseExpiry, car.notes, formatArabicDate(stamp), resolveItemUserName(item)].map(v => String(v || '').toLowerCase()).join(' ');
         if (!hay.includes(q)) return false;
       }
       if (branch && String((car && car.branch) || (item && item.branch) || '').trim() !== branch) return false;
@@ -133,6 +133,7 @@ function renderRenewedInspections(content){
     tbody.innerHTML = list.length ? list.map(({item,car})=>{
       const stamp=stampOf(item);
       return `<tr>${payCheckCell('renewed',item.id,car.plate)}<td class="plate">${escapeHtml(car.plate||item.plate||'—')}</td>
+        ${modelTd(car)}
         <td>${escapeHtml(car.branch||item.branch||'—')}</td>
         <td class="serial-cell">${escapeHtml(car.serial||'—')}</td>
         <td>${escapeHtml(car.accountNo||car.ownerNumber||'—')}</td>
@@ -153,9 +154,9 @@ function renderRenewedInspections(content){
     window._yahmaCurrentPdfData=()=>({
       title:'سجل تجديد الرخص',
       subtitle:'عدد العمليات: '+list.length,
-      headers:['رقم اللوحة','الفرع','الرقم التسلسلي','رقم الحاسب','اسم المالك','تاريخ الطلب','تاريخ الدفع','تاريخ التجديد','الرخصة الجديدة','الحالة','ملاحظات','المستخدم'],
+      headers:['رقم اللوحة',modelExportHeader(),'الفرع','الرقم التسلسلي','رقم الحاسب','اسم المالك','تاريخ الطلب','تاريخ الدفع','تاريخ التجديد','الرخصة الجديدة','الحالة','ملاحظات','المستخدم'],
       rows:list.map(({item,car})=>[
-        car.plate||item.plate||'—', car.branch||item.branch||'—',
+        car.plate||item.plate||'—', modelExportValue(car), car.branch||item.branch||'—',
         car.serial||'—', car.accountNo||car.ownerNumber||'—', car.owner||car.companyName||'—',
         formatArabicDate(item.requestedAt), formatArabicDate(item.paidAt),
         formatArabicDate(stampOf(item)), fmtDate(car.licenseExpiry), 'تم التجديد', car.notes||'—', resolveItemUserName(item)])

@@ -96,6 +96,12 @@ function corePayCellsHtml(car) {
     return '<td class="pay-cell">' + escapeHtml(car[def.field] || '—') + '</td>';
   }).join('');
 }
+/* عمود الموديل (سنة الصنع) — مستقل عن حقول الدفع المقفولة بالاختبارات،
+   بيظهر في تلات تبويبات الدفع + تصديرهم. */
+function modelTh() { return '<th>الموديل</th>'; }
+function modelTd(car) { return '<td class="pay-cell">' + escapeHtml((car && car.model) || '—') + '</td>'; }
+function modelExportHeader() { return 'الموديل'; }
+function modelExportValue(car) { return (car && car.model) || '—'; }
 
 function payNoteCell(car) {
   if (!car) return '<td>—</td>';

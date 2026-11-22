@@ -84,7 +84,7 @@ function renderInspectionPayments(content){
   </div>
   ${paymentsSyncWarningHtml()}
   ${payBulkBarFor('payments')}
-  <div class="table-scroll"><table class="fleet-table" id="pay-table-payments"><thead><tr>${payCheckHeader('payments',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th><th>الفرع</th>${CORE_PAY_HEADERS}<th>تاريخ الطلب</th><th>حالة الدفع</th><th>ملاحظات</th><th>المستخدم</th><th>الإجراء</th></tr></thead><tbody id="pay-tbody-payments">
+  <div class="table-scroll"><table class="fleet-table" id="pay-table-payments"><thead><tr>${payCheckHeader('payments',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th>${modelTh()}<th>الفرع</th>${CORE_PAY_HEADERS}<th>تاريخ الطلب</th><th>حالة الدفع</th><th>ملاحظات</th><th>المستخدم</th><th>الإجراء</th></tr></thead><tbody id="pay-tbody-payments">
   </tbody></table></div>`;
 
   let activeQuickNote = 'all';
@@ -110,7 +110,7 @@ function renderInspectionPayments(content){
       }
 
       if (q) {
-        const hay = [car.plate, item.plate, car.branch, item.branch, car.companyName, car.serial, car.accountNo, carNote, resolveItemUserName(item)].map(v => String(v || '').toLowerCase()).join(' ');
+        const hay = [car.plate, item.plate, car.branch, item.branch, car.model, car.companyName, car.serial, car.accountNo, carNote, resolveItemUserName(item)].map(v => String(v || '').toLowerCase()).join(' ');
         if (!hay.includes(q)) return false;
       }
       if (branch && String((car && car.branch) || (item && item.branch) || '').trim() !== branch) return false;
@@ -133,7 +133,7 @@ function renderInspectionPayments(content){
       headTh.outerHTML = payCheckHeader('payments', list.map(r => String(r.item.id)));
     }
 
-    tbody.innerHTML = list.length ? list.map(({item,car})=>`<tr>${payCheckCell('payments',item.id,car.plate)}<td class="plate">${escapeHtml(car.plate||item.plate||'—')}</td><td>${escapeHtml(car.branch||item.branch||'—')}</td>${corePayCellsHtml(car)}<td>${escapeHtml(formatArabicDate(item.requestedAt))}</td><td><span class="tag amber">تحت الدفع</span></td>${payNoteCell(car)}<td>${escapeHtml(resolveItemUserName(item))}</td><td><button type="button" class="btn btn-primary btn-small" data-payment-done="${escapeHtml(item.id)}">تسجيل الدفع</button> <button type="button" class="btn btn-ghost btn-small" data-payment-cancel="${escapeHtml(item.id)}">إلغاء الطلب</button>${canDeleteHere()?` <button type="button" class="btn btn-danger btn-small" data-del-car="${escapeHtml(car.id)}" data-plate="${escapeHtml(car.plate||'')}" title="حذف السيارة نهائيًا">🗑</button>`:''}</td></tr>`).join('') : '<tr><td class="empty-span"><div class="empty">لا توجد طلبات تحت الدفع</div></td></tr>';
+    tbody.innerHTML = list.length ? list.map(({item,car})=>`<tr>${payCheckCell('payments',item.id,car.plate)}<td class="plate">${escapeHtml(car.plate||item.plate||'—')}</td>${modelTd(car)}<td>${escapeHtml(car.branch||item.branch||'—')}</td>${corePayCellsHtml(car)}<td>${escapeHtml(formatArabicDate(item.requestedAt))}</td><td><span class="tag amber">تحت الدفع</span></td>${payNoteCell(car)}<td>${escapeHtml(resolveItemUserName(item))}</td><td><button type="button" class="btn btn-primary btn-small" data-payment-done="${escapeHtml(item.id)}">تسجيل الدفع</button> <button type="button" class="btn btn-ghost btn-small" data-payment-cancel="${escapeHtml(item.id)}">إلغاء الطلب</button>${canDeleteHere()?` <button type="button" class="btn btn-danger btn-small" data-del-car="${escapeHtml(car.id)}" data-plate="${escapeHtml(car.plate||'')}" title="حذف السيارة نهائيًا">🗑</button>`:''}</td></tr>`).join('') : '<tr><td class="empty-span"><div class="empty">لا توجد طلبات تحت الدفع</div></td></tr>';
 
     const countLabel = document.getElementById('pay-count-payments');
     if (countLabel) countLabel.textContent = 'عرض ' + list.length + ' من ' + rows.length + ' طلب';
@@ -141,9 +141,9 @@ function renderInspectionPayments(content){
     window._yahmaCurrentPdfData=()=>({
       title:'طلبات فحص تحت الدفع',
       subtitle:'عدد الطلبات: '+list.length,
-      headers:['رقم اللوحة','الفرع'].concat(window.PAY_CELL_LABELS,['تاريخ الطلب','حالة الدفع','المستخدم']),
+      headers:['رقم اللوحة',modelExportHeader(),'الفرع'].concat(window.PAY_CELL_LABELS,['تاريخ الطلب','حالة الدفع','المستخدم']),
       rows:list.map(({item,car})=>[
-        car.plate||item.plate||'—', car.branch||item.branch||'—']
+        car.plate||item.plate||'—', modelExportValue(car), car.branch||item.branch||'—']
           .concat(PAY_CELL_FIELDS.map(d=>car[d.field]||'—'))
           .concat([formatArabicDate(item.requestedAt), 'تحت الدفع', resolveItemUserName(item)]))
     });
