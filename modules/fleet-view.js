@@ -262,7 +262,7 @@
     <div class="table-scroll fleet-table-wrap" id="fleet-scroll">
       <table class="fleet-table"><thead><tr>
         <th class="th-check"><input type="checkbox" id="bulk-head-check" aria-label="تحديد الكل" title="تحديد الكل"></th>
-        <th>رقم اللوحة</th><th>الماركة</th><th>النوع</th><th>الموديل</th><th>الرقم التسلسلي</th><th>رقم البطاقة</th><th>حالة البطاقة</th><th>تاريخ نهاية البطاقة</th><th>حالة الرخصة</th><th>تاريخ نهاية الرخصة</th><th>حالة الفحص</th><th>المالك</th><th>الفرع</th><th>حالة السيارة</th><th>الإجراءات</th>
+        <th>رقم اللوحة</th><th>الماركة</th><th>النوع</th><th>الموديل</th><th>الرقم التسلسلي</th><th>رقم البطاقة</th><th>حالة البطاقة</th><th>تاريخ نهاية البطاقة</th><th>حالة الرخصة</th><th>تاريخ نهاية الرخصة</th><th>حالة الفحص</th><th>التبويب</th><th>المالك</th><th>الفرع</th><th>حالة السيارة</th><th>الإجراءات</th>
       </tr></thead><tbody id="fleet-tbody"></tbody></table>
     </div>
     <div class="fleet-cards" id="fleet-cards"></div>
@@ -375,7 +375,7 @@
         fleet.length,
         /* حالة طابور الدفع بتتغيّر من تبويبات تانية — لازم تدخل في مفتاح
            الكاش عشان الفلتر ما يفضلش على نسخة قديمة بعد ما سيارة تدخل/تطلع. */
-        Array.from(getInPaymentIds()).sort().join(',')
+        Array.from(getPaymentStages().entries()).sort().map(function(e){return e[0]+':'+e[1];}).join(',')
       ].join('\x1f');
     }catch(e){ return String(Date.now()); }
   }
@@ -408,10 +408,49 @@
   const licenseState=c=>licenseDisplayStatus(c.licenseExpiry);
   const inspectionState=c=>inspectionDisplayStatus(c.inspectionStatus);
   const docIssueCount=c=>[cardState(c),licenseState(c),inspectionState(c)].filter(s=>s.level!=='green').length;
-  const matchesQuick=(c,q)=>{
+
+  /* ===== مكان السيارة في المنصة (عمود «التبويب») =====
+     مش حالة carStatus — دي مرحلة في دورة
+     الفحص ← تحت الدفع ← تم الدفع ← تم التجديد، ومصدرها YahmaPayments.
+     بنقرأها في كل رسم عشان أي تغيير من تبويب تاني ينعكس فوراً. */
+  function getPaymentStages(){
+    const stages=new Map();
+    const put=(list,label)=>{
+      if(!Array.isArray(list)) return;
+      list.forEach(function(p){ if(p) stages.set(String(p.carId),label); });
+    };
+    try{
+      const P=window.YahmaPayments;
+      if(P && typeof P.localByStatus==='function'){
+        const paidAll=P.localByStatus('paid')||[];
+        const isRen=typeof P.isRenewed==='function'?P.isRenewed:function(p){return String(p.note||'').indexOf('license-renewed')===0;};
+        put(typeof P.renewedList==='function'?P.renewedList():paidAll.filter(isRen),'تم التجديد');
+        put(typeof P.pendingList==='function'?P.pendingList():paidAll.filter(function(p){return !isRen(p);}),'تم الدفع');
+        put(P.localByStatus('pending'),'تحت الدفع');
+      } else {
+        if(typeof loadRenewedInspections==='function') put(loadRenewedInspections(),'تم التجديد');
+        if(typeof loadPaidInspections==='function') put(loadPaidInspections(),'تم الدفع');
+        if(typeof loadInspectionPayments==='function') put(loadInspectionPayments(),'تحت الدفع');
+      }
+    }catch(_){}
+    return stages;
+  }
+  function stageOf(c,stages){ return (stages && stages.get(String(c.id))) || ''; }
+  /* سيارة دخلت دورة الدفع = فحصها اعتُمد، فحالتها تظهر «تم الفحص» —
+     في الجدول والفلاتر والتصدير كلهم (عرض واحد ما يتعارضش مع الفلتر). */
+  function displayInspection(c,stages){
+    return stageOf(c,stages) ? {level:'green',label:'تم الفحص'} : inspectionState(c);
+  }
+  function tabLabelOf(c,stages){
+    const stage=stageOf(c,stages);
+    if(stage) return stage;
+    return inspectionState(c).level!=='green' ? 'الفحص' : '—';
+  }
+  const exportStageLabel=c=>tabLabelOf(c,getPaymentStages());
+  const matchesQuick=(c,q,stages)=>{
     const card=cardState(c).level!=='green';
     const lic=licenseState(c).level!=='green';
-    const insp=inspectionState(c).level!=='green';
+    const insp=displayInspection(c,stages).level!=='green';
     const status=String(c.carStatus||'');
     // الفلاتر السريعة: تعرض كل السيارات التي لديها المشكلة (وليس الحصرية فقط)
     if(q==='inspection_only') return insp;
@@ -442,9 +481,9 @@
     const fInspSt=val('ff-inspection-status'), fInspCond=val('ff-inspection-condition');
     const fOwner=val('ff-owner'), fBranch=val('ff-branch'), fCity=val('ff-city'), fCarSt=val('ff-car-status'), fPrep=val('ff-prep-status');
     const needStatus = !!(fCardCond || fLicCond || fInspCond || fPrep || activeQuick);
-    /* «قيد الدفع» مش حالة سيارة (carStatus) — وسم بيجي من طابور الدفع،
-       فبنفلتر بنفس مجموعة الـ IDs اللي بت رسم الوسم في الجدول. */
-    const paymentIds = activeQuick==='in_payment' ? getInPaymentIds() : null;
+    /* «قيد الدفع» مش حالة سيارة (carStatus) — مرحلة في طابور الدفع،
+       فبنفلتر بنفس الخريطة اللي بت رسم عمود «التبويب». */
+    const paymentStages = getPaymentStages();
     const rows=[];
     const n=fleet.length;
     for(let i=0;i<n;i++){
@@ -476,26 +515,27 @@
       if(needStatus){
         if(fCardCond && cardState(c).level!==fCardCond) continue;
         if(fLicCond && licenseState(c).level!==fLicCond) continue;
-        if(fInspCond && inspectionState(c).level!==fInspCond) continue;
+        if(fInspCond && displayInspection(c,paymentStages).level!==fInspCond) continue;
         if(fPrep && prepStatusForCar(c).level!==fPrep) continue;
         if(activeQuick==='in_payment'){
-          if(!paymentIds || !paymentIds.has(String(c.id))) continue;
-        } else if(activeQuick && !matchesQuick(c,activeQuick)) continue;
+          if(!stageOf(c,paymentStages)) continue;
+        } else if(activeQuick && !matchesQuick(c,activeQuick,paymentStages)) continue;
       }
       rows.push(c);
     }
     _filterCacheKey=_ck; _filterCacheRows=rows;
     return rows;
   }
-  window._yahmaCurrentPdfData=()=>({title:'نتائج الأسطول المفلترة',subtitle:'عدد السيارات: '+getFilteredRows().length,headers:['رقم اللوحة','الماركة','النوع','الموديل','كم الحالي','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','حالة التأمين','الكارت'],rows:getFilteredRows().map(c=>[c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.odometer||'\u2014',c.branch||'—',c.owner||'—',c.carStatus||'—',vehicleReadiness(c).label,licenseState(c).label,inspectionState(c).label,textTag(c.insuranceStatus).label,cardState(c).label])});
+  window._yahmaCurrentPdfData=()=>{const stages=getPaymentStages();return {title:'نتائج الأسطول المفلترة',subtitle:'عدد السيارات: '+getFilteredRows().length,headers:['رقم اللوحة','الماركة','النوع','الموديل','كم الحالي','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','التبويب','حالة التأمين','الكارت'],rows:getFilteredRows().map(c=>[c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.odometer||'\u2014',c.branch||'—',c.owner||'—',c.carStatus||'—',vehicleReadiness(c).label,licenseState(c).label,displayInspection(c,stages).label,tabLabelOf(c,stages),textTag(c.insuranceStatus).label,cardState(c).label])};};
   async function exportRows(rows){
     if(!rows.length){alert('لا توجد سيارات مطابقة للفلاتر لتصديرها.');return;}
     if(!(await ensureXlsxReady())){ alert('مكتبة Excel غير متاحة. تأكد من الاتصال بالإنترنت.'); return; }
-    const headers=['رقم اللوحة','الماركة','النوع','الموديل','الرقم التسلسلي','رقم البطاقة','حالة البطاقة','تاريخ نهاية البطاقة','حالة الرخصة','تاريخ نهاية الرخصة','حالة الفحص','المالك','الفرع','حالة السيارة','حالة التجهيز'];
-    const data=rows.map(c=>[c.plate,c.brand,c.type,c.model,c.serial,(typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber),cardState(c).label,c.cardExpiry,c.licenseStatus, c.licenseExpiry,inspectionState(c).label,c.owner,c.branch,c.carStatus,prepStatusForCar(c).label]);
+    const stages=getPaymentStages();
+    const headers=['رقم اللوحة','الماركة','النوع','الموديل','الرقم التسلسلي','رقم البطاقة','حالة البطاقة','تاريخ نهاية البطاقة','حالة الرخصة','تاريخ نهاية الرخصة','حالة الفحص','التبويب','المالك','الفرع','حالة السيارة','حالة التجهيز'];
+    const data=rows.map(c=>[c.plate,c.brand,c.type,c.model,c.serial,(typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber),cardState(c).label,c.cardExpiry,c.licenseStatus, c.licenseExpiry,displayInspection(c,stages).label,tabLabelOf(c,stages),c.owner,c.branch,c.carStatus,prepStatusForCar(c).label]);
     const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
-    ws['!cols']=headers.map((_,i)=>({wch:[18,15,15,16,24,18,18,19,18,19,18,20,18,18][i]||18}));
-    ws['!autofilter']={ref:`A1:N${data.length+1}`};
+    ws['!cols']=headers.map((_,i)=>({wch:[18,15,15,16,24,18,18,19,18,19,18,20,14,18,18,18][i]||18}));
+    ws['!autofilter']={ref:`A1:O${data.length+1}`};
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'نتائج الفلترة');
     XLSX.writeFile(wb,`سيارات-الأسطول-المفلترة-${todayStr()}.xlsx`);
   }
@@ -516,6 +556,7 @@
   }
   function draw(){
     const inPaymentIds = getInPaymentIds();
+    const paymentStages = getPaymentStages();
     const allRows=getFilteredRows(),tb=$('fleet-tbody');
     const cardsEl=$('fleet-cards');
     if(!tb && !cardsEl) return;
@@ -561,8 +602,9 @@
     (function(){
       const scrollEl = document.getElementById('fleet-scroll');
       function renderFleetRow(c){
-        const card=cardState(c),lic=licenseState(c),insp=inspectionState(c),carTag=textTag(c.carStatus);
-        return `<tr data-id="${escapeHtml(c.id)}"><td class="td-check"><input type="checkbox" class="row-check" data-id="${escapeHtml(c.id)}" ${selectedIds.has(String(c.id))?'checked':''} aria-label="تحديد السيارة ${escapeHtml(c.plate||'—')}"></td><td class="plate">${escapeHtml(c.plate||'—')}</td><td>${escapeHtml(c.brand||'—')}</td><td>${escapeHtml(c.type||'—')}</td><td>${escapeHtml(c.model||'—')}</td><td class="serial-cell">${escapeHtml(c.serial||'—')}</td><td>${escapeHtml((typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber)||'—')}</td><td><span class="tag ${card.level}">${escapeHtml(card.label)}</span></td><td>${fmtDate(c.cardExpiry)}</td><td><span class="tag ${lic.level}">${escapeHtml(lic.label)}</span></td><td>${fmtDate(c.licenseExpiry)}</td><td><span class="tag ${insp.level}">${escapeHtml(insp.label)}</span>${inPaymentIds.has(String(c.id)) ? ' <span class="tag amber" title="السيارة في طابور الدفع">🕐 قيد الدفع</span>' : ''}</td><td>${escapeHtml(c.owner||'—')}</td><td>${escapeHtml(c.branch||'—')}</td><td><span class="tag ${carTag.level}">${escapeHtml(carTag.label)}</span></td><td><button type="button" class="btn btn-ghost btn-small fleet-edit-btn" data-edit-car="${escapeHtml(c.id)}" title="تعديل السيارة ${escapeHtml(c.plate||'')}">✏️</button><button type="button" class="btn btn-ghost btn-small fleet-view-btn" data-view-car="${escapeHtml(c.id)}">عرض الملف</button>${canDelete?` <button type="button" class="btn btn-danger btn-small fleet-del-btn" data-del-car="${escapeHtml(c.id)}" title="حذف السيارة ${escapeHtml(c.plate||'')}">🗑</button>`:''}</td></tr>`;
+        const card=cardState(c),lic=licenseState(c),insp=displayInspection(c,paymentStages),carTag=textTag(c.carStatus);
+        const stage=stageOf(c,paymentStages), tabLabel=tabLabelOf(c,paymentStages);
+        return `<tr data-id="${escapeHtml(c.id)}"><td class="td-check"><input type="checkbox" class="row-check" data-id="${escapeHtml(c.id)}" ${selectedIds.has(String(c.id))?'checked':''} aria-label="تحديد السيارة ${escapeHtml(c.plate||'—')}"></td><td class="plate">${escapeHtml(c.plate||'—')}</td><td>${escapeHtml(c.brand||'—')}</td><td>${escapeHtml(c.type||'—')}</td><td>${escapeHtml(c.model||'—')}</td><td class="serial-cell">${escapeHtml(c.serial||'—')}</td><td>${escapeHtml((typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber)||'—')}</td><td><span class="tag ${card.level}">${escapeHtml(card.label)}</span></td><td>${fmtDate(c.cardExpiry)}</td><td><span class="tag ${lic.level}">${escapeHtml(lic.label)}</span></td><td>${fmtDate(c.licenseExpiry)}</td><td><span class="tag ${insp.level}">${escapeHtml(insp.label)}</span>${inPaymentIds.has(String(c.id)) ? ' <span class="tag amber" title="السيارة في طابور الدفع">🕐 قيد الدفع</span>' : ''}</td><td><span class="tag ${stage?'amber':'grey'}" title="مكان السيارة حالياً في المنصة">${escapeHtml(tabLabel)}</span></td><td>${escapeHtml(c.owner||'—')}</td><td>${escapeHtml(c.branch||'—')}</td><td><span class="tag ${carTag.level}">${escapeHtml(carTag.label)}</span></td><td><button type="button" class="btn btn-ghost btn-small fleet-edit-btn" data-edit-car="${escapeHtml(c.id)}" title="تعديل السيارة ${escapeHtml(c.plate||'')}">✏️</button><button type="button" class="btn btn-ghost btn-small fleet-view-btn" data-view-car="${escapeHtml(c.id)}">عرض الملف</button>${canDelete?` <button type="button" class="btn btn-danger btn-small fleet-del-btn" data-del-car="${escapeHtml(c.id)}" title="حذف السيارة ${escapeHtml(c.plate||'')}">🗑</button>`:''}</td></tr>`;
       }
       function bindFleetRows(tbody){
         tbody.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -637,20 +679,20 @@
             colCount: 16,
             renderRow: function(c){ return renderFleetRow(c); },
             afterRender: function(tbody){ bindFleetRows(tbody); },
-            emptyHtml: '<tr><td colspan="16"><div class="empty">لا توجد نتائج مطابقة للفلاتر الحالية</div></td></tr>'
+            emptyHtml: '<tr><td colspan="17"><div class="empty">لا توجد نتائج مطابقة للفلاتر الحالية</div></td></tr>'
           });
           window._fleetVT._tb = tb;
         }
         window._fleetVT.setItems(rows, true);
       } else {
-        tb.innerHTML=rows.length?rows.map(renderFleetRow).join(''):`<tr><td colspan="16"><div class="empty">لا توجد نتائج مطابقة للفلاتر الحالية</div></td></tr>`;
+        tb.innerHTML=rows.length?rows.map(renderFleetRow).join(''):`<tr><td colspan="17"><div class="empty">لا توجد نتائج مطابقة للفلاتر الحالية</div></td></tr>`;
         bindFleetRows(tb);
       }
     })();
     // Mobile card view — تخطّي البناء لو العنصر مخفي (أداء أفضل مع آلاف السجلات)
     if(cardsEl && window.innerWidth<=900 && getComputedStyle(cardsEl).display!=='none'){
       cardsEl.innerHTML=rows.length?rows.map(c=>{
-        const card=cardState(c),lic=licenseState(c),insp=inspectionState(c),carTag=textTag(c.carStatus),rdy=vehicleReadiness(c);
+        const card=cardState(c),lic=licenseState(c),insp=displayInspection(c,paymentStages),carTag=textTag(c.carStatus),rdy=vehicleReadiness(c);
         return `<div class="fleet-card" data-id="${escapeHtml(c.id)}">
           <div class="fleet-card-head">
             <label class="card-check"><input type="checkbox" class="row-check" data-id="${escapeHtml(c.id)}" ${selectedIds.has(String(c.id))?'checked':''}></label>
@@ -661,6 +703,7 @@
             <div><span>الماركة</span><b>${escapeHtml(c.brand||'—')} ${escapeHtml(c.model||'')}</b></div>
             <div><span>الفرع</span><b>${escapeHtml(c.branch||'—')}</b></div>
             <div><span>المالك</span><b>${escapeHtml(c.owner||'—')}</b></div>
+            <div><span>التبويب</span><b>${escapeHtml(tabLabelOf(c,paymentStages))}</b></div>
             <div><span>الحالة</span><b>${escapeHtml(carTag.label)}</b></div>
           </div>
           <div class="fleet-card-tags">
@@ -901,10 +944,10 @@
     const rows=getFilteredRows();
     if(!rows.length){alert('لا توجد نتائج مطابقة للفلاتر.');return;}
     if(fmt==='pdf'){
-      const headers=['رقم اللوحة','الماركة','النوع','الموديل','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','الكارت'];
+      const headers=['رقم اللوحة','الماركة','النوع','الموديل','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','التبويب','الكارت'];
       const data=rows.map(c=>{
         let rdy='—'; try{rdy=vehicleReadiness(c).label}catch(e){yahmaErr(e,'fleet.js:656');}
-        return [c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.branch||'—',c.owner||'—',c.carStatus||'—',rdy,licenseState(c).label,inspectionState(c).label,cardState(c).label];
+        return [c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.branch||'—',c.owner||'—',c.carStatus||'—',rdy,licenseState(c).label,displayInspection(c,getPaymentStages()).label,exportStageLabel(c),cardState(c).label];
       });
       const name='نتائج-الأسطول-مفلتر-'+new Date().toISOString().slice(0,10)+'.pdf';
       if(window.YahmaExport&&window.YahmaExport.exportTablePdf){
@@ -928,7 +971,8 @@
     { key:'cardExpiry', label:'تاريخ نهاية البطاقة', get:c=>fmtDate(c.cardExpiry) },
     { key:'licenseStatus', label:'حالة الرخصة', get:c=>licenseState(c).label },
     { key:'licenseExpiry', label:'تاريخ نهاية الرخصة', get:c=>fmtDate(c.licenseExpiry) },
-    { key:'inspectionStatus', label:'حالة الفحص', get:c=>inspectionState(c).label },
+    { key:'inspectionStatus', label:'حالة الفحص', get:c=>displayInspection(c,getPaymentStages()).label },
+    { key:'paymentStage', label:'التبويب', get:c=>exportStageLabel(c) },
     { key:'insuranceStatus', label:'حالة التأمين', get:c=>textTag(c.insuranceStatus).label },
     { key:'owner', label:'المالك', get:c=>c.owner||'—' },
     { key:'branch', label:'الفرع', get:c=>c.branch||'—' },
