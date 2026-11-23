@@ -92,6 +92,7 @@ function renderRenewals(content, mode='inspection'){
       <div class="quick-filters" id="ren-quick">
         ${insuranceMode?`<button type="button" class="quick-filter" data-rq="insurance_bad">🛡️ يحتاج متابعة</button>`:licenseMode?`<button type="button" class="quick-filter" data-rq="lic_expired">🔴 منتهية</button><button type="button" class="quick-filter" data-rq="lic_soon">🟡 قريبة الانتهاء</button><button type="button" class="quick-filter" data-rq="lic_unknown">⚪ مفيش تاريخ</button>`:`<button type="button" class="quick-filter" data-rq="insp_bad">🔍 تحتاج فحص</button>`}
         ${licenseMode||insuranceMode?'':`
+        <button type="button" class="quick-filter" data-rq="in_payment">🕐 قيد الدفع</button>
         <button type="button" class="quick-filter" data-rq="active">🟢 سيارة نشطة</button>
         <button type="button" class="quick-filter" data-rq="maintenance">🔧 تحت الصيانة</button>
         <button type="button" class="quick-filter" data-rq="out">⛔ خارج الخدمة</button>

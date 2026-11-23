@@ -225,6 +225,7 @@
       <div class="filter-panel-title"><div><strong>🔎 فلاتر الأسطول</strong><span>كل فلتر مستقل ويمكن دمج أكثر من فلتر معًا</span></div><button type="button" class="btn btn-ghost btn-small fleet-filter-toggle" id="fleet-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button></div>
       <div class="filter-panel-body" id="fleet-filter-body">
       <div class="quick-filters">
+        <button type="button" class="quick-filter" data-quick="in_payment">🕐 قيد الدفع</button>
         <button type="button" class="quick-filter" data-quick="inspection_only">🔍 تحتاج فحص</button>
         <button type="button" class="quick-filter" data-quick="license_only">📄 رخصة تحتاج متابعة</button>
         <button type="button" class="quick-filter" data-quick="card_only">🪪 كارت يحتاج متابعة</button>
@@ -371,7 +372,10 @@
         val('ff-license-status'),val('ff-license-condition'),
         val('ff-inspection-status'),val('ff-inspection-condition'),
         val('ff-owner'),val('ff-branch'),val('ff-city'),val('ff-car-status'),val('ff-prep-status'),
-        fleet.length
+        fleet.length,
+        /* حالة طابور الدفع بتتغيّر من تبويبات تانية — لازم تدخل في مفتاح
+           الكاش عشان الفلتر ما يفضلش على نسخة قديمة بعد ما سيارة تدخل/تطلع. */
+        Array.from(getInPaymentIds()).sort().join(',')
       ].join('\x1f');
     }catch(e){ return String(Date.now()); }
   }
@@ -438,6 +442,9 @@
     const fInspSt=val('ff-inspection-status'), fInspCond=val('ff-inspection-condition');
     const fOwner=val('ff-owner'), fBranch=val('ff-branch'), fCity=val('ff-city'), fCarSt=val('ff-car-status'), fPrep=val('ff-prep-status');
     const needStatus = !!(fCardCond || fLicCond || fInspCond || fPrep || activeQuick);
+    /* «قيد الدفع» مش حالة سيارة (carStatus) — وسم بيجي من طابور الدفع،
+       فبنفلتر بنفس مجموعة الـ IDs اللي بت رسم الوسم في الجدول. */
+    const paymentIds = activeQuick==='in_payment' ? getInPaymentIds() : null;
     const rows=[];
     const n=fleet.length;
     for(let i=0;i<n;i++){
@@ -471,7 +478,9 @@
         if(fLicCond && licenseState(c).level!==fLicCond) continue;
         if(fInspCond && inspectionState(c).level!==fInspCond) continue;
         if(fPrep && prepStatusForCar(c).level!==fPrep) continue;
-        if(activeQuick && !matchesQuick(c,activeQuick)) continue;
+        if(activeQuick==='in_payment'){
+          if(!paymentIds || !paymentIds.has(String(c.id))) continue;
+        } else if(activeQuick && !matchesQuick(c,activeQuick)) continue;
       }
       rows.push(c);
     }
@@ -490,7 +499,11 @@
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'نتائج الفلترة');
     XLSX.writeFile(wb,`سيارات-الأسطول-المفلترة-${todayStr()}.xlsx`);
   }
-  const getInPaymentIds = () => {
+  /* السيارات اللي عليها وسم «🕐 قيد الدفع» في الجدول — نفس المصدر بالظبط،
+     عشان الفلتر يعرض بالظبط نفس السيارات اللي متوسومة بالوسم ده.
+     function declaration (مش const) عشان نقدر نستخدمها في مفتاح الكاش
+     اللي بيتحسب قبل تعريف الثوابت. */
+  function getInPaymentIds() {
     try {
       if (typeof window !== 'undefined' && window.YahmaPayments && typeof window.YahmaPayments.localAll === 'function') {
         return new Set(window.YahmaPayments.localAll().map(p => String(p.carId)));
@@ -500,7 +513,7 @@
       }
     } catch (_) {}
     return new Set();
-  };
+  }
   function draw(){
     const inPaymentIds = getInPaymentIds();
     const allRows=getFilteredRows(),tb=$('fleet-tbody');
@@ -697,6 +710,7 @@
     }
     $('fleet-filter-count').textContent=`عرض ${allRows.length} من ${fleet.length}` + (pageSize>0 && allRows.length>pageSize ? ` — صفحة ${currentPage}` : '');
     const noteMap={
+      in_payment:'سيارات في طابور الدفع — المكتوب عليها 🕐 قيد الدفع.',
       inspection_only:'سيارات لم يتم فحصها (تحتاج فحص).',
       license_only:'سيارات رخصتها منتهية أو قريبة الانتهاء.',
       card_only:'سيارات كارتتها منتهية أو قريبة أو ملغاة/موقوفة.',
