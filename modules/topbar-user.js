@@ -428,7 +428,7 @@ function openBroadcastEditor() {
     + '<label class="fld">عنوان الرسالة<input id="broadcast-subject" maxlength="180"></label>'
     + '<label class="fld">نص الرسالة<textarea id="broadcast-body" rows="10" maxlength="20000"></textarea></label>'
     + '<div id="broadcast-status" role="status" aria-live="polite" class="ua-user-admin-message"></div>'
-    + '<div class="welcome-editor-actions"><button type="button" class="btn btn-primary btn-small" id="broadcast-send">إرسال</button></div>'
+    + '<div class="welcome-editor-actions"><button type="button" class="btn btn-ghost btn-small" id="broadcast-digest-test" title="يبعت نموذجين من تقرير الفحص اليومي لإيميلك أنت فقط">🧪 تجربة تقرير الفحص اليومي على إيميلي</button><button type="button" class="btn btn-primary btn-small" id="broadcast-send">إرسال</button></div>'
     + '</div></div>';
   document.body.appendChild(ov);
   var close = function () { ov.remove(); };
@@ -439,6 +439,24 @@ function openBroadcastEditor() {
   var subjEl = ov.querySelector('#broadcast-subject');
   var bodyEl = ov.querySelector('#broadcast-body');
   var status = function (t, bad) { statusEl.textContent = t; statusEl.style.color = bad ? '#c0392b' : ''; };
+  ov.querySelector('#broadcast-digest-test').onclick = async function () {
+    var btn = this;
+    btn.disabled = true;
+    status('جارِ إرسال النموذجين لإيميلك...');
+    try {
+      var call = await invokeYahmaFunction('send-user-email', { action: 'test_inspection_digest' }, statusEl);
+      if (call.skipped) { btn.disabled = false; return; }
+      var r = call.result;
+      if (r && r.error) throw new Error(r.error.message || 'تعذرت التجربة');
+      var d = r && r.data;
+      if (d && d.error) throw new Error(d.error);
+      status('تم: ' + ((d && d.sent) || 0) + ' رسالة تجريبية اتبعتت لإيميلك فقط' + ((d && d.failed) ? ('، فشل ' + d.failed) : '') + '.');
+    } catch (e) {
+      yahmaErr(e, 'topbar-user.js:digest-test');
+      status('تعذرت التجربة: ' + ((e && e.message) || e), true);
+    }
+    btn.disabled = false;
+  };
   ov.querySelector('#broadcast-send').onclick = async function () {
     var btn = this;
     var subject = subjEl.value.trim();
