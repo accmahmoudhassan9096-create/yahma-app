@@ -425,7 +425,8 @@ async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEma
   if (!schedule?.enabled) return { checked: true, sent: 0 };
 
   const now = riyadhNow();
-  const dailyDue = now.time >= String(schedule.daily_time).slice(0, 5) && schedule.last_daily_date !== now.date;
+  /* السبت إلى الخميس: الجمعة (5) إجازة بدون إرسال */
+  const dailyDue = now.day !== 5 && now.time >= String(schedule.daily_time).slice(0, 5) && schedule.last_daily_date !== now.date;
   const weeklyDue = WEEKLY_AUTOMATION_ENABLED && now.day === Number(schedule.weekly_day)
     && now.time >= String(schedule.weekly_time).slice(0, 5)
     && schedule.last_weekly_date !== now.date;
