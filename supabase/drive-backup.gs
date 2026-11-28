@@ -13,22 +13,20 @@
  * ============================================================
  */
 
-/* ====== لازم تستبدلهم بس XXXXXX ولازم تطابق keys.js/proto ====== */
+/* ====== SB_ANON_KEY عام بطبيعته (RLS هو الحماية). المفتاح الأقوى SB_SERVICE_KEY بيتحط في Script Properties بس، مش هنا. ====== */
 var SB_URL = 'https://dzildqysxdlnfsmjttjg.supabase.co';
 var SB_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6aWxkcXlzeGRsbmZzbWp0dGpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAwNTU3NTMsImV4cCI6MjEwNTYzMTc1M30.UdcML-28I0ndel65IMBxfG7wMOZjRK9ZlrjTj_JFyVc';
-/* التوكن السري — غيّره لأي حاجة، واكتبه في التطبيق حتة الموجّه */
-var HASH_SECRET = 'YAHMA-CHANGE-ME-7f3a9';
+/* التوكن السري (للـ Web App فقط) مش في الكود: بيتقرأ من Script Properties باسم HASH_SECRET.
+   لو مش متحط، doPost/doGet بيرفضوا أي طلب (fail closed). النسخ اليومي بالـ trigger مش محتاجه. */
 var FOLDER_NAME = 'YAHMA-Backup';
-var EMAIL_TO = ''; // اختياري: 'you@example.com' للتنبيه بالبريد بعد كل نسخة
 
 /* ---------- الوصول للخصائص ---------- */
 function props() {
   return {
     url: SB_URL,
-    key: SB_ANON_KEY,
-    token: HASH_SECRET,
-    folder: FOLDER_NAME,
-    email: EMAIL_TO
+    key: (PropertiesService.getScriptProperties().getProperty('SB_SERVICE_KEY') || SB_ANON_KEY),
+    token: PropertiesService.getScriptProperties().getProperty('HASH_SECRET') || '',
+    folder: FOLDER_NAME
   };
 }
 
@@ -39,6 +37,12 @@ function driveFolder() {
 }
 
 /* ---------- fetch من Supabase REST مع pagination ---------- */
+function sbHeaders(key, offset, pageSize) {
+  var h = { 'apikey': key, 'Range': offset + '-' + (offset + pageSize - 1) };
+  if (key.indexOf('sb_') !== 0) h['Authorization'] = 'Bearer ' + key;
+  return h;
+}
+
 function fetchTable(table, extraParams, limit) {
   var pageSize = 1000;
   var offset = 0;
@@ -49,11 +53,7 @@ function fetchTable(table, extraParams, limit) {
     var url = base + '&' + 'offset=' + offset + '&limit=' + pageSize;
     var resp = UrlFetchApp.fetch(url, {
       method: 'get',
-      headers: {
-        'apikey': p.key,
-        'Authorization': 'Bearer ' + p.key,
-        'Range': offset + '-' + (offset + pageSize - 1)
-      },
+      headers: sbHeaders(p.key, offset, pageSize),
       muteHttpExceptions: true
     });
     var code = resp.getResponseCode();
@@ -86,7 +86,7 @@ function saveToDrive(payload) {
   var name = 'fleet-backup-' + todayStr() + '.json';
   var existing = folder.getFilesByName(name);
   var blob = Utilities.newBlob(JSON.stringify(payload, null, 2), 'application/json', name);
-  while (existing.hasNext()) existing.next().remove();
+  while (existing.hasNext()) existing.next().setTrashed(true);
   var file = folder.createFile(blob);
   return { name: name, id: file.getId() };
 }
@@ -99,7 +99,7 @@ function indexEntry(payloadMeta) {
   var existing = folder.getFilesByName(name);
   if (existing.hasNext()) {
     try { list = JSON.parse(existing.next().getContentText() || '[]'); } catch (_) {}
-    while (existing.hasNext()) existing.next().remove();
+    while (existing.hasNext()) existing.next().setTrashed(true);
   }
   list = list.filter(function (e) { return e.date !== todayStr(); });
   list.unshift(payloadMeta);
@@ -134,39 +134,36 @@ function backupDaily() {
     id: saved.id,
     counts: payload.counts
   });
-  var p = props();
-  if (p.email) {
-    MailApp.sendEmail({
-      to: p.email,
-      subject: 'يهماء — نسخة يومية ' + todayStr(),
-      body: 'تم حفظ النسخة اليومية في جوجل درايف (' + saved.name + ')\n' +
-        'السيارات: ' + payload.counts.vehicles +
-        '، اللقطات: ' + payload.counts.snapshots +
-        '، سجل النشاط: ' + payload.counts.audit
-    });
-  }
   return saved;
 }
 
-/* ---------- تثبيت الـ trigger اليومي (نفّذ الدالة دي مرة واحدة) ---------- */
+/* ---------- trigger يومي 4 الفجر بتوقيت الرياض ---------- */
 function setupDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'backupDaily') ScriptApp.deleteTrigger(t);
+    var f = t.getHandlerFunction();
+    if (f === 'backupDaily') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('backupDaily')
     .timeBased()
-    .atHour(2)             // الساعة 2 الفجر (وبتتغير لليوم اللي اخترته)
+    .inTimezone('Asia/Riyadh')
+    .atHour(4)
     .everyDays(1)
     .create();
-  return 'Done: daily 2AM';
+  return 'Done: daily 4AM Asia/Riyadh';
 }
 
-/* ---------- (ب) استقبال نسخة من التطبيق ---------- */
+/* ---------- التحقق من التوكن (fail closed) ---------- */
+function tokenOk(t) {
+  var want = props().token;
+  return !!want && String(t || '') === want;
+}
+
+/* ---------- (ب) استقبال نسخة من التطبيق (Web App اختياري) ---------- */
 function doPost(e) {
   try {
     var data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!data || typeof data !== 'object') return jsonOut({ ok: false, reason: 'bad-payload' });
-    if ((data.token || '') !== props().token) return jsonOut({ ok: false, reason: 'bad-token' });
+    if (!tokenOk(data.token)) return jsonOut({ ok: false, reason: 'bad-token' });
     if (!data.payload || !Array.isArray(data.payload.fleet)) return jsonOut({ ok: false, reason: 'bad-payload' });
     var saved = saveToDrive(data.payload);
     indexEntry({
@@ -186,19 +183,19 @@ function doPost(e) {
 function doGet(e) {
   var params = (e && e.parameter) || {};
   var action = params.action || 'status';
-  var callback = params.callback || '';
+  var callback = String(params.callback || '').replace(/[^A-Za-z0-9_$.]/g, '');
   try {
-    if ((params.token || '') !== props().token) return jsonpOut({ ok: false, reason: 'bad-token' }, callback);
+    if (!tokenOk(params.token)) return jsonpOut({ ok: false, reason: 'bad-token' }, callback);
     if (action === 'backup') {
       var saved = backupDaily();
       return jsonpOut({ ok: true, name: saved.name, id: saved.id }, callback);
     }
-    /* status */
     var folder = driveFolder();
-    var files = folder.getFilesByName('fleet-backup-*.json');
+    var files = folder.getFiles();
     var last = null;
     while (files.hasNext()) {
       var f = files.next();
+      if (f.getName().indexOf('fleet-backup-') !== 0) continue;
       var updated = f.getLastUpdated();
       if (!last || updated > last.at) last = { at: updated, name: f.getName(), id: f.getId() };
     }
@@ -212,7 +209,6 @@ function doGet(e) {
   }
 }
 
-/* ---------- مخرجات ---------- */
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
@@ -221,10 +217,9 @@ function jsonpOut(obj, callback) {
   var json = JSON.stringify(obj);
   var wrapped = callback ? (callback + '(' + json + ')') : json;
   return ContentService.createTextOutput(wrapped)
-    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    .setMimeType(callback ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.JSON);
 }
 
-/* ---------- تشغيل يدوي للاختبار ---------- */
 function testNow() {
   var res = backupDaily();
   return 'OK: ' + res.name;
