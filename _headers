@@ -30,3 +30,23 @@
 
 /vendor/*
   Cache-Control: public, max-age=86400, must-revalidate
+
+# ===== رؤوس أمنية على كل الردود =====
+# X-Content-Type-Options: يمنع المتصفح من تخمين نوع الملف (حماية من
+#   تنفيذ ملف مرفوع كأنه سكربت).
+# X-Frame-Options: DENY — المنصة مش بتتفتح جوه iframe، فمنع التضمين
+#   بيمنع هجمات clickjacking على شاشة الدخول والحذف.
+# Referrer-Policy: روابط خارجية (زي wa.me) ماتاخدش معاها مسار الصفحة.
+# Permissions-Policy: المنصة مش بتستخدم الكاميرا/المايك/الموقع —
+#   قفلهم بيمنع أي سكربت (حتى لو اتخترق CDN) من طلبهم.
+# HSTS: إجبار HTTPS لمدة 6 شهور على النطاق وتحت-نطاقاته.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=15552000; includeSubDomains
+
+# الخطوط ثابتة (نسخة الكاش في sw.js بتضمن التحديث) — كاش يوم زي vendor.
+/fonts/*
+  Cache-Control: public, max-age=86400, must-revalidate
