@@ -2,7 +2,7 @@
  * لا يلمس أي طلب لـ Supabase أبدًا — الدخول والبيانات الحية لازم تدايمًا
  * تعدي عبر الشبكة، مش من الكاش.
  */
-const CACHE_NAME = 'yahma-shell-v444';
+const CACHE_NAME = 'yahma-shell-v445';
 const LOCAL_APP_SHELL = [
   './',
   './index.html',
@@ -204,5 +204,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
-
 
