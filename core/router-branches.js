@@ -94,7 +94,34 @@ async function handleBranchStatusImport(file){
   alert('تم تحديث '+updated+' سيارة.'+(notFound? '\nغير موجودة بالأسطول: '+notFound:'')+(skipped? '\nصفوف متجاهلة: '+skipped:''));
 }
 
+/* رسالة الفحص المنظمة لواتساب — نفس قاعدة الإيميل اليومي: «يحتاج فحص» = أحمر/برتقالي،
+   ومستبعد المسروق/المفقود/المحوّل. مجمّعة حسب الحالة وسطر واحد لكل سيارة. */
+function buildInspectionBranchMessage(branchName){
+  const st=branchStats(branchName);
+  const cars=st.cars.filter(c=>!/مسروق|مفقود|محول/.test(String(c.carStatus||'')));
+  const groups={red:[],amber:[]};
+  cars.forEach(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; if(groups[l]) groups[l].push(c); });
+  const total=groups.red.length+groups.amber.length;
+  const date=(typeof fmtDate==='function'?fmtDate(new Date()):new Date().toISOString().slice(0,10));
+  const lines=['📋 *تقرير الفحص — '+branchName+'*','📅 '+date,'🚗 تحتاج فحصًا: *'+total+'* من '+cars.length,'————————————'];
+  if(!total){
+    lines.push('✅ كل سيارات الفرع مفحوصة.');
+  }else{
+    const MAX=80; let n=0, cut=0;
+    [['red','⛔ لم تُفحص'],['amber','⚠️ تحتاج فحص']].forEach(([key,title])=>{
+      const list=groups[key]; if(!list.length) return;
+      lines.push('', '*'+title+' ('+list.length+')*');
+      list.forEach(c=>{ if(n>=MAX){ cut++; return; } n++; lines.push(n+') '+(c.plate||'—')); });
+    });
+    if(cut) lines.push('', '… و '+cut+' سيارة أخرى (التفاصيل في المنصة)');
+    lines.push('', 'برجاء إجراء الفحص وتحديث حالته في المنصة. شكرًا 🙏');
+  }
+  lines.push('————————————','منصة يهماء');
+  return lines.join('\n');
+}
+
 function buildBranchMessage(branchName, kind){
+  if(kind==='insp') return buildInspectionBranchMessage(branchName);
   const st=branchStats(branchName);
   const lines=[];
   const title=kind==='insp'?'السيارات غير المفحوصة':kind==='card'?'الكروت التي تحتاج متابعة':kind==='lic'?'الرخص التي تحتاج متابعة':'ملخص جاهزية الفرع';
