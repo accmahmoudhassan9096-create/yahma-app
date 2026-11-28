@@ -53,7 +53,7 @@ function buildBranchInspectionReports(vehicles: Record<string, unknown>[], date:
     if (!byBranch.has(branch)) byBranch.set(branch, { total: 0, pending: [] });
     const entry = byBranch.get(branch)!;
     entry.total++;
-    const inspection = String(car.inspectionStatus ?? car.inspection_status ?? '').trim();
+    const inspection = String(car.inspectionStatus ?? car.inspection_status ?? car.inspection ?? '').trim();
     const inspected = inspection === 'تم الفحص';
     const licenseLeft = daysLeft(car.licenseExpiry ?? car.licenseexpiry);
     if (!inspected || (licenseLeft !== null && licenseLeft < 0)) {
@@ -81,6 +81,83 @@ function buildBranchInspectionReports(vehicles: Record<string, unknown>[], date:
     lines.push('', 'برجاء إجراء الفحص وتحديث حالته في المنصة. شكرًا تعاونكم.');
     return { branch, total: data.total, pending: data.pending.length, subject: `يهماء — تقرير الفحص الأسبوعي — ${branch}`, message: lines.join('\n') };
   });
+}
+
+
+/* ===== تقرير الفحص اليومي لكل مستخدم =====
+   «يحتاج فحص» = نفس منطق المنصة (inspectionDisplayStatus): أحمر أو برتقالي.
+   المستخدم اللي له فرع (ops/view) يستلم سياراته فقط، والباقي (مدير/إداري/بدون فرع) يستلم ملخص كل الفروع.
+   السيارات المسروقة/المفقودة/المحوّلة مستبعدة. اللي ما عنده شيء مطلوب ما يستلم شيء. */
+function inspectionLevel(value: unknown): 'green' | 'amber' | 'red' | 'grey' {
+  const t = String(value ?? '').trim();
+  if (!t || t === 'غير محدد') return 'grey';
+  if (['سليم', 'تم الفحص', 'ساري', 'مفحوص', 'مفحوصة', 'ناجح', 'اجتاز'].includes(t) || t.startsWith('ساري ')) return 'green';
+  if (t.includes('يحتاج') || t.includes('تحتاج')) return 'amber';
+  if (t.includes('لم') && (t.includes('فحص') || t.includes('تفحص'))) return 'red';
+  if (t.includes('لم يتم') || t.includes('منتهي') || t.includes('غير سليم')) return 'red';
+  if ((t.includes('غير') || t.includes('بدون')) && (t.includes('فحص') || t.includes('مفحوص') || t.includes('تفحص'))) return 'red';
+  return 'grey';
+}
+
+type DigestProfile = { id?: string; email?: string | null; full_name?: string | null; role?: string | null; branch_name?: string | null };
+
+function buildInspectionDigests(vehicles: Record<string, unknown>[], profiles: DigestProfile[], date: string) {
+  const cars = flattenCars(vehicles).filter((car) => !/مسروق|مفقود|محول/.test(String(car.carstatus ?? car.carStatus ?? '')));
+  const pendingByBranch = new Map<string, { plate: string; label: string }[]>();
+  let pendingTotal = 0;
+  for (const car of cars) {
+    const raw = String(car.inspection ?? car.inspectionStatus ?? car.inspection_status ?? '').trim();
+    const level = inspectionLevel(raw);
+    if (level !== 'red' && level !== 'amber') continue;
+    const branch = String(car.branch || '').trim() || 'غير محدد';
+    if (!pendingByBranch.has(branch)) pendingByBranch.set(branch, []);
+    pendingByBranch.get(branch)!.push({ plate: String(car.plate || '—'), label: level === 'amber' ? 'يحتاج فحص' : 'لم يفحص' });
+    pendingTotal++;
+  }
+  const digests: { email: string; name: string; scope: string; count: number; subject: string; message: string }[] = [];
+  for (const profile of profiles) {
+    const email = String(profile.email || '').trim();
+    if (!email) continue;
+    const ownBranch = String(profile.branch_name || '').trim();
+    const allBranches = profile.role === 'admin' || profile.role === 'manager' || !ownBranch;
+    const name = String(profile.full_name || '').trim();
+    const greet = name ? `السلام عليكم ${name}،` : 'السلام عليكم،';
+    if (allBranches) {
+      if (!pendingTotal) continue;
+      const rows = [...pendingByBranch.entries()].sort((a, b) => b[1].length - a[1].length);
+      const lines = [greet, '', `سيارات تحتاج فحصًا اليوم (${date}): ${pendingTotal} سيارة في ${rows.length} فرع.`, ''];
+      rows.forEach(([branch, list], index) => lines.push(`${index + 1}) ${branch}: ${list.length}`));
+      lines.push('', 'تفاصيل اللوحات لكل فرع موجودة في المنصة (تبويب الفروع).');
+      digests.push({ email, name, scope: 'كل الفروع', count: pendingTotal, subject: `يهماء — سيارات تحتاج فحصًا (${pendingTotal}) — ${date}`, message: lines.join('\n') });
+    } else {
+      const list = pendingByBranch.get(ownBranch) || [];
+      if (!list.length) continue;
+      const shown = list.slice(0, 80);
+      const lines = [greet, '', `سيارات ${ownBranch} التي تحتاج فحصًا اليوم (${date}): ${list.length} سيارة.`, ''];
+      shown.forEach((item, index) => lines.push(`${index + 1}) ${item.plate} — ${item.label}`));
+      if (list.length > shown.length) lines.push(`… و${list.length - shown.length} سيارة أخرى`);
+      lines.push('', 'برجاء إجراء الفحص وتحديث حالته في المنصة. شكرًا.');
+      digests.push({ email, name, scope: ownBranch, count: list.length, subject: `يهماء — ${list.length} سيارة تحتاج فحصًا — ${ownBranch} — ${date}`, message: lines.join('\n') });
+    }
+  }
+  return { pendingTotal, branches: pendingByBranch.size, digests };
+}
+
+async function loadAllVehicles(adminClient: ReturnType<typeof createClient>) {
+  const vehicles: Record<string, unknown>[] = [];
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const { data, error } = await adminClient.from('vehicles').select('*').range(offset, offset + 999);
+    if (error) throw error;
+    vehicles.push(...((data || []) as Record<string, unknown>[]));
+    if (!data || data.length < 1000) break;
+  }
+  return vehicles;
+}
+
+async function loadDigestProfiles(adminClient: ReturnType<typeof createClient>) {
+  const { data, error } = await adminClient.from('profiles').select('id,email,full_name,role,branch_name');
+  if (error) throw error;
+  return (data || []) as DigestProfile[];
 }
 
 /* ===== وسيط الإرسال: EmailJS أولًا (لو مُعدّ)، وإلا Resend =====
@@ -338,6 +415,9 @@ async function deliver(adminClient: ReturnType<typeof createClient>, fromEmail: 
   return { sent, failed, error: firstError };
 }
 
+/* التنبيه الأسبوعي (مستندات + تقرير الفروع) متوقف لحد ما المدير يوافق عليه. اليومي = تقرير الفحص لكل مستخدم. */
+const WEEKLY_AUTOMATION_ENABLED = false;
+
 async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEmail: string, resendKey: string) {
   const { data: schedule, error } = await adminClient.from('email_schedule')
     .select('*').eq('id', 1).maybeSingle();
@@ -346,7 +426,7 @@ async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEma
 
   const now = riyadhNow();
   const dailyDue = now.time >= String(schedule.daily_time).slice(0, 5) && schedule.last_daily_date !== now.date;
-  const weeklyDue = now.day === Number(schedule.weekly_day)
+  const weeklyDue = WEEKLY_AUTOMATION_ENABLED && now.day === Number(schedule.weekly_day)
     && now.time >= String(schedule.weekly_time).slice(0, 5)
     && schedule.last_weekly_date !== now.date;
   if (!dailyDue && !weeklyDue) return { checked: true, sent: 0 };
@@ -374,8 +454,22 @@ async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEma
       vehicles.push(...((data || []) as Record<string, unknown>[]));
       if (!data || data.length < 1000) break;
     }
-    const outcomes = [];
+    const outcomes: Record<string, unknown>[] = [];
     for (const kind of claims) {
+      if (kind === 'daily') {
+        const built = buildInspectionDigests(vehicles, await loadDigestProfiles(adminClient), now.date);
+        let sent = 0;
+        let failed = 0;
+        let firstError: string | null = null;
+        for (const digest of built.digests) {
+          const result = await sendToEmails([digest.email], digest.subject, digest.message, fromEmail, resendKey);
+          sent += result.sent;
+          failed += result.failed;
+          firstError ||= result.error;
+        }
+        outcomes.push({ kind, sent, failed, error: firstError, recipients: built.digests.length, pending: built.pendingTotal });
+        continue;
+      }
       const { subject, message } = makeScheduledMessage(kind as 'daily' | 'weekly', vehicles, now.date);
       outcomes.push({ kind, ...(await deliver(adminClient, fromEmail, resendKey, subject, message)) });
     }
@@ -401,7 +495,7 @@ async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEma
       }
     }
     for (const outcome of outcomes) {
-      if (outcome.sent > 0) continue;
+      if ((outcome.sent as number) > 0 || (outcome.kind === 'daily' && !(outcome.failed as number))) continue;
       const column = outcome.kind === 'daily' ? 'last_daily_date' : 'last_weekly_date';
       await adminClient.from('email_schedule').update({ [column]: null }).eq('id', 1).eq(column, now.date);
     }
@@ -496,6 +590,37 @@ Deno.serve(async (req) => {
         else saved.push(branchName);
       }
       return response({ saved: saved.length, errors });
+    }
+    if (action === 'preview_inspection_digest') {
+      if (profile.role !== 'admin') throw new Error('المعاينة متاحة للمدير فقط');
+      const date = riyadhNow().date;
+      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date);
+      const sampleAll = built.digests.find((d) => d.scope === 'كل الفروع');
+      const sampleBranch = [...built.digests].filter((d) => d.scope !== 'كل الفروع').sort((a, b) => b.count - a.count)[0];
+      return response({
+        date, pending_total: built.pendingTotal, recipients: built.digests.length,
+        recipients_all_branches: built.digests.filter((d) => d.scope === 'كل الفروع').length,
+        recipients_branch: built.digests.filter((d) => d.scope !== 'كل الفروع').length,
+        samples: [sampleAll, sampleBranch].filter(Boolean).map((d) => ({ scope: d!.scope, count: d!.count, subject: d!.subject, message: d!.message })),
+      });
+    }
+    if (action === 'test_inspection_digest') {
+      if (profile.role !== 'admin') throw new Error('التجربة متاحة للمدير فقط');
+      if (!mailReady(fromEmail, resendKey)) throw new Error('خدمة البريد غير مكتملة الإعداد');
+      const callerEmail = String(caller.email || '').trim();
+      if (!callerEmail) throw new Error('حسابك ما له بريد');
+      const date = riyadhNow().date;
+      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date);
+      const sampleAll = built.digests.find((d) => d.scope === 'كل الفروع');
+      const sampleBranch = [...built.digests].filter((d) => d.scope !== 'كل الفروع').sort((a, b) => b.count - a.count)[0];
+      let sent = 0;
+      let failed = 0;
+      let error: string | null = null;
+      for (const d of [sampleAll, sampleBranch].filter(Boolean)) {
+        const result = await sendToEmails([callerEmail], `[تجربة] ${d!.subject}`, `(رسالة تجريبية لك أنت فقط — نموذج لما سيستلمه: ${d!.scope})\n\n${d!.message}`, fromEmail, resendKey);
+        sent += result.sent; failed += result.failed; error ||= result.error;
+      }
+      return response({ sent, failed, error, to: callerEmail });
     }
     if (action === 'preview_branch_inspection') {
       if (!['admin', 'ops'].includes(profile.role)) throw new Error('غير مسموح');
