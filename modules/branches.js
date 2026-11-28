@@ -4,7 +4,7 @@
   function renderBranches(content, context) {
     const {
       fleet, getBranches, replaceBranches, ensureBranchName, branchStats,
-      openBranchModal, saveBranches, emailBranch, whatsappBranch, whatsappBranchText,
+      openBranchModal, saveBranches, emailBranch, whatsappBranch, whatsappBranchText, whatsappAllBranches,
       downloadBranchStatusTemplate, escapeHtml
     } = context;
 
@@ -17,6 +17,7 @@
         <div class="wa-toolbar-info"><strong>عدد الفروع:</strong> <span class="wa-count">${getBranches().length}</span></div>
         <div class="wa-toolbar-actions">
           <button class="btn btn-primary" id="btn-add-branch">+ إضافة فرع</button>
+          <button class="btn btn-whatsapp" id="btn-wa-all-branches" title="يمشي على الفروع واحد واحد ويفتح واتساب برسالة الفحص جاهزة">📲 واتساب لكل الفروع</button>
           <!-- تحديث الفرع/الحالة من غير مكانه: الرفع الرئيسي «رفع / تحديث سيارات الأسطول» بيحدّث العمودين. -->
           <button class="btn btn-branch-import" id="btn-branch-status-import-2" hidden>تحديث فرع/حالة (Excel)</button>
           <!-- نموذج تحديث الفرع/الحالة: بيتبعت مع المستورد اللي خفياه، فاتخفى هو كمان.
@@ -143,6 +144,7 @@
     }
 
     $('btn-add-branch').onclick = () => openBranchModal(null);
+    $('btn-wa-all-branches').onclick = () => whatsappAllBranches();
     $('btn-branch-status-import-2').onclick = () => $('file-branch-status')?.click();
     $('btn-branch-status-template-2').onclick = downloadBranchStatusTemplate;
     const brFilterPanel = document.getElementById('br-filter-panel');
