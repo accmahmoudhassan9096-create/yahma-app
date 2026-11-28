@@ -93,8 +93,46 @@ function emailjsConfig() {
   if (privateKey && serviceId && templateId) return { privateKey, serviceId, templateId };
   return null;
 }
+/* ===== ترحيل Gmail (Google Apps Script) — بدون دومين =====
+   يرسل من جيميل صاحب السكربت. يحتاج سرّين في Supabase:
+   GMAIL_RELAY_URL و GMAIL_RELAY_TOKEN (نفس التوكن في Script Properties). */
+function relayConfig() {
+  const url = Deno.env.get('GMAIL_RELAY_URL');
+  const token = Deno.env.get('GMAIL_RELAY_TOKEN');
+  if (url && token && /^https:\/\/script\.google\.com\//.test(url)) return { url, token };
+  return null;
+}
 function mailReady(fromEmail: string, resendKey: string) {
-  return !!emailjsConfig() || (!!resendKey && !!fromEmail);
+  return !!relayConfig() || !!emailjsConfig() || (!!resendKey && !!fromEmail);
+}
+async function sendViaRelay(emails: string[], subject: string, message: string, attachment?: { filename: string; base64: string }) {
+  const cfg = relayConfig()!;
+  let sent = 0;
+  let failed = 0;
+  let firstError: string | null = null;
+  for (const email of emails) {
+    try {
+      const response = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        body: JSON.stringify({
+          token: cfg.token, to: email, subject, message,
+          ...(attachment ? { filename: attachment.filename, pdfBase64: attachment.base64 } : {}),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.ok) sent++;
+      else {
+        failed++;
+        firstError ||= String(result.error || `خطأ ترحيل Gmail (${response.status})`);
+      }
+    } catch (error) {
+      failed++;
+      firstError ||= String((error as Error).message || 'تعذر الاتصال بترحيل Gmail');
+    }
+  }
+  return { sent, failed, error: firstError };
 }
 
 /* ===== قالب رسالة الترحيب =====
@@ -200,6 +238,7 @@ async function sendViaEmailjs(emails: string[], subject: string, message: string
 async function sendToEmails(emails: string[], subject: string, message: string, fromEmail: string, resendKey: string) {
   const unique = [...new Map(emails.filter((e) => e.includes('@')).map((email) => [email.toLowerCase(), email.trim()])).values()];
   if (!unique.length) return { sent: 0, failed: 0, error: 'لا يوجد بريد صالح' };
+  if (relayConfig()) return sendViaRelay(unique, subject, message);
   if (emailjsConfig()) return sendViaEmailjs(unique, subject, message);
   const safeMessage = message.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
   let sent = 0;
@@ -270,6 +309,7 @@ async function deliver(adminClient: ReturnType<typeof createClient>, fromEmail: 
   }
   const unique = [...new Map(recipients.map((email) => [email.toLowerCase(), email])).values()];
   if (!unique.length) return { sent: 0, failed: 0, error: 'لا يوجد مستلمون لديهم بريد إلكتروني' };
+  if (relayConfig()) return sendViaRelay(unique, subject, message);
   if (emailjsConfig()) return sendViaEmailjs(unique, subject, message);
 
   const safeMessage = message.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -408,7 +448,7 @@ Deno.serve(async (req) => {
     if (action === 'mail_preflight') {
       if (!['admin', 'ops'].includes(profile.role)) throw new Error('غير مسموح');
       const ejs = emailjsConfig();
-      const provider = ejs ? 'emailjs' : ((resendKey && fromEmail) ? 'resend' : 'none');
+      const provider = relayConfig() ? 'gmail_relay' : ejs ? 'emailjs' : ((resendKey && fromEmail) ? 'resend' : 'none');
       return response({
         provider,
         ready: provider !== 'none',
@@ -571,6 +611,15 @@ Deno.serve(async (req) => {
       let failed = 0;
       const errors: string[] = [];
       const safeMessage = message.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+      if (relayConfig()) {
+        for (const recipient of recipients) {
+          const r = await sendViaRelay([recipient.email], subject, message, { filename, base64: pdfBase64 });
+          sent += r.sent;
+          failed += r.failed;
+          if (r.error && errors.length < 3) errors.push(r.error);
+        }
+        return response({ sent, failed, errors });
+      }
       for (const recipient of recipients) {
         const mailResponse = await fetch('https://api.resend.com/emails', {
           method: 'POST',
