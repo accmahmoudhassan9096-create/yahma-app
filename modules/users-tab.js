@@ -67,6 +67,7 @@
       '    </div>' +
       '    <div class="ua-head-actions">' +
       '      <button type="button" class="btn btn-ghost btn-small" id="ua-welcome-template" title="عدّل نص رسالة الترحيب التي تُرسل لكل حساب جديد">✉️ رسالة الترحيب</button>' +
+      '      <button type="button" class="btn btn-ghost btn-small" id="ua-broadcast" title="ابعت رسالة على إيميلات المستخدمين">📣 رسالة للمستخدمين</button>' +
       '    </div>' +
       '  </div>' +
 
@@ -144,6 +145,9 @@
     var branchFilter = content.querySelector('#ua-filter-branch');
     var statusFilter = content.querySelector('#ua-filter-status');
     var clearBtn = content.querySelector('#ua-filter-clear');
+
+    var bcBtn = content.querySelector('#ua-broadcast');
+    if (bcBtn) bcBtn.onclick = function () { if (typeof window.yahmaOpenBroadcastEditor === 'function') window.yahmaOpenBroadcastEditor(); };
 
     var welcomeBtn = content.querySelector('#ua-welcome-template');
     if (welcomeBtn) {
