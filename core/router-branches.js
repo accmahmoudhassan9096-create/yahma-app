@@ -239,6 +239,74 @@ function whatsappBranch(branchName, kind){
   });
 }
 
+/* عدد سيارات الفرع المطلوب فحصها — نفس قاعدة الرسالة والإيميل اليومي */
+function branchInspectionPending(branchName){
+  return branchStats(branchName).cars.filter(c=>{
+    if(/مسروق|مفقود|محول/.test(String(c.carStatus||''))) return false;
+    const l=inspectionDisplayStatus(c.inspectionStatus).level;
+    return l==='red'||l==='amber';
+  }).length;
+}
+
+/* واتساب لكل الفروع بالدور — مفيش إرسال تلقائي: كل فرع بيفتح محادثته والرسالة جاهزة
+   وأنت اللي بتضغط إرسال. بيتخطى الفرع اللي مفيش له رقم أو مفيش عنده سيارات محتاجة فحص. */
+function whatsappAllBranches(){
+  const old=document.getElementById('wa-all-overlay'); if(old) old.remove();
+  const list=[...branches].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  const queue=[], noPhone=[], nothingDue=[];
+  list.forEach(b=>{
+    const n=branchInspectionPending(b.name);
+    const phone=String(b.phone||'').trim();
+    if(!n) nothingDue.push(b.name);
+    else if(!phone) noPhone.push(b.name+' ('+n+')');
+    else queue.push({name:b.name,phone,n});
+  });
+  const ov=document.createElement('div');
+  ov.id='wa-all-overlay'; ov.className='overlay'; ov.style.display='flex';
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  let i=0, opened=0, skippedByUser=0, openedThis=false;
+  const shell=inner=>'<div class="modal" style="max-width:520px" role="dialog" aria-modal="true">'+inner+'</div>';
+  function drawIntro(){
+    ov.innerHTML=shell(
+      '<h2>📲 واتساب لكل الفروع</h2>'+
+      '<p>هتمشي على الفروع واحد واحد: يفتح واتساب برسالة الفحص جاهزة، تضغط إرسال، وترجع تضغط «التالي». مفيش حاجة بتتبعت تلقائي.</p>'+
+      '<p><b>هيتفتح: '+queue.length+' فرع</b></p>'+
+      (noPhone.length?'<p style="color:#B45309">متخطى لأن مفيش رقم واتساب ('+noPhone.length+'): '+escapeHtml(noPhone.join('، '))+'</p>':'')+
+      (nothingDue.length?'<p style="color:#667085">متخطى لأن مفيش سيارات محتاجة فحص ('+nothingDue.length+')</p>':'')+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">'+
+      '<button type="button" class="btn btn-ghost" id="wa-all-close">إغلاق</button>'+
+      (queue.length?'<button type="button" class="btn btn-whatsapp" id="wa-all-start">ابدأ</button>':'')+
+      '</div>');
+    ov.querySelector('#wa-all-close').onclick=close;
+    const st=ov.querySelector('#wa-all-start'); if(st) st.onclick=()=>{ i=0; drawStep(); };
+  }
+  function drawStep(){
+    if(i>=queue.length){
+      ov.innerHTML=shell('<h2>✅ خلصنا</h2><p>اتفتح واتساب لـ '+opened+' فرع'+(skippedByUser?'، وتخطيت '+skippedByUser+' بنفسك':'')+'.</p>'+
+        '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button type="button" class="btn btn-primary" id="wa-all-close">إغلاق</button></div>');
+      ov.querySelector('#wa-all-close').onclick=close; return;
+    }
+    const q=queue[i]; openedThis=false;
+    ov.innerHTML=shell(
+      '<h2>الفرع '+(i+1)+' من '+queue.length+'</h2>'+
+      '<p style="font-size:18px"><b>'+escapeHtml(q.name)+'</b> — '+q.n+' سيارة تحتاج فحص</p>'+
+      '<p>١) اضغط «افتح واتساب» ٢) اضغط إرسال في واتساب ٣) ارجع هنا واضغط «التالي».</p>'+
+      '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap">'+
+      '<button type="button" class="btn btn-ghost" id="wa-all-close">إيقاف</button>'+
+      '<span><button type="button" class="btn btn-whatsapp" id="wa-all-open">📲 افتح واتساب</button> '+
+      '<button type="button" class="btn btn-ghost" id="wa-all-next">تخطي ▶</button></span></div>');
+    ov.querySelector('#wa-all-close').onclick=close;
+    ov.querySelector('#wa-all-open').onclick=()=>{
+      shareOnWhatsApp(buildBranchMessage(q.name,'insp'), q.phone);
+      if(!openedThis){ opened++; openedThis=true; }
+      const nx=ov.querySelector('#wa-all-next'); if(nx) nx.textContent='التالي ▶';
+    };
+    ov.querySelector('#wa-all-next').onclick=()=>{ if(!openedThis) skippedByUser++; i++; drawStep(); };
+  }
+  drawIntro();
+}
+
 function renderBranches(content){
   return window.YahmaBranches.render(content, {
     fleet,
@@ -251,6 +319,7 @@ function renderBranches(content){
     emailBranch,
     whatsappBranch,
     whatsappBranchText,
+    whatsappAllBranches,
     downloadBranchStatusTemplate,
     escapeHtml
   });
