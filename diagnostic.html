@@ -137,10 +137,12 @@ async function run(){
     var vres = await sb.from('vehicles').select('car_id', { count: 'exact' }).range(0, 4);
     var ms = Date.now() - t1;
     if(vres.error){
+      set('conn','فشل — راجع «أول خطأ» بالأسفل', 'bad');
       set('cnt','فشل', 'bad');
       set('err', vres.error.message + ' (code: ' + (vres.error.code||'—') + ')', 'bad');
       log('VEHICLES ERROR: ' + vres.error.message + ' | code=' + vres.error.code);
     }else{
+      set('conn','متصل — الرد في ' + ms + 'ms', 'ok');
       set('cnt', (vres.count!=null?vres.count:'?') + ' سيارة · ' + ms + 'ms', (vres.count?'ok':'bad'));
       set('err', 'لا يوجد', 'ok');
       log('vehicles count=' + vres.count + ' in ' + ms + 'ms · rows=' + JSON.stringify((vres.data||[]).slice(0,3)));
