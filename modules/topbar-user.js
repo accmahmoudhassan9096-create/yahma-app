@@ -404,8 +404,72 @@ function openWelcomeEditor() {
   });
 }
 
+/* رسالة يدوية للمستخدمين — بتتبعت من جيميل المدير عبر send-user-email.
+   فيه تأكيد قبل الإرسال، والسيرفر بيسمح للمدير بس. */
+function openBroadcastEditor() {
+  var old = document.getElementById('broadcast-overlay');
+  if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'broadcast-overlay';
+  ov.className = 'overlay';
+  ov.style.display = 'flex';
+  ov.innerHTML =
+    '<div class="modal welcome-editor-modal" role="dialog" aria-modal="true" aria-labelledby="broadcast-title">'
+    + '<div class="user-admin-head"><div><h2 id="broadcast-title">رسالة للمستخدمين</h2>'
+    + '<p>بتتبعت على إيميلات المستخدمين من جيميل المدير. اختار الفئة واكتب الرسالة.</p></div>'
+    + '<button type="button" class="btn btn-ghost btn-small" id="broadcast-close">إغلاق</button></div>'
+    + '<div class="welcome-editor-body">'
+    + '<label class="fld">المستلمون<select id="broadcast-audience">'
+    + '<option value="admin">مدير النظام فقط (للتجربة)</option>'
+    + '<option value="manager">الإداريون</option>'
+    + '<option value="ops">فريق التشغيل</option>'
+    + '<option value="view">مشاهدة فقط</option>'
+    + '<option value="all">كل المستخدمين</option></select></label>'
+    + '<label class="fld">عنوان الرسالة<input id="broadcast-subject" maxlength="180"></label>'
+    + '<label class="fld">نص الرسالة<textarea id="broadcast-body" rows="10" maxlength="20000"></textarea></label>'
+    + '<div id="broadcast-status" role="status" aria-live="polite" class="ua-user-admin-message"></div>'
+    + '<div class="welcome-editor-actions"><button type="button" class="btn btn-primary btn-small" id="broadcast-send">إرسال</button></div>'
+    + '</div></div>';
+  document.body.appendChild(ov);
+  var close = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  ov.querySelector('#broadcast-close').onclick = close;
+  var statusEl = ov.querySelector('#broadcast-status');
+  var audEl = ov.querySelector('#broadcast-audience');
+  var subjEl = ov.querySelector('#broadcast-subject');
+  var bodyEl = ov.querySelector('#broadcast-body');
+  var status = function (t, bad) { statusEl.textContent = t; statusEl.style.color = bad ? '#c0392b' : ''; };
+  ov.querySelector('#broadcast-send').onclick = async function () {
+    var btn = this;
+    var subject = subjEl.value.trim();
+    var text = bodyEl.value.trim();
+    if (!subject) { status('العنوان مطلوب.', true); subjEl.focus(); return; }
+    if (!text) { status('نص الرسالة مطلوب.', true); bodyEl.focus(); return; }
+    var label = audEl.options[audEl.selectedIndex].text;
+    if (!window.confirm('هتبعت الرسالة دي إلى: ' + label + '\nمتأكد؟')) return;
+    btn.disabled = true;
+    status('جارِ الإرسال...');
+    try {
+      var call = await invokeYahmaFunction('send-user-email', {
+        subject: subject, message: text, audience: audEl.value
+      }, statusEl);
+      if (call.skipped) { btn.disabled = false; return; }
+      var r = call.result;
+      if (r && r.error) throw new Error(r.error.message || 'تعذر الإرسال');
+      var d = r && r.data;
+      if (d && d.error) throw new Error(d.error);
+      status('تم الإرسال: ' + ((d && d.sent) || 0) + ' ناجح، ' + ((d && d.failed) || 0) + ' فشل.');
+    } catch (e) {
+      yahmaErr(e, 'topbar-user.js:broadcast-send');
+      status('تعذر الإرسال: ' + ((e && e.message) || e), true);
+    }
+    btn.disabled = false;
+  };
+}
+
 /* ينادى من شاشة إدارة المستخدمين */
 window.yahmaOpenWelcomeEditor = openWelcomeEditor;
+window.yahmaOpenBroadcastEditor = openBroadcastEditor;
 
   /* ===== تموضع القائمة داخل حدود الشاشة =====
      القائمة position:absolute والدور RTL، فـ right:0 كان بيخرجها خارج
@@ -413,5 +477,6 @@ window.yahmaOpenWelcomeEditor = openWelcomeEditor;
      هنا نحسب الموضع بعد فتحها ونثبّته بالبكسل. */
   var MENU_MIN_MARGIN = 8;
   window.yahmaOpenWelcomeEditor = openWelcomeEditor;
+  window.yahmaOpenBroadcastEditor = openBroadcastEditor;
   window.YahmaTopbarUser = { syncProfileMenu, closeMenu, openUserAdmin, welcomeRender, welcomeLoadTemplate, openWelcomeEditor };
 })();
