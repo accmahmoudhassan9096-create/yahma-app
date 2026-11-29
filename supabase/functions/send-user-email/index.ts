@@ -157,7 +157,21 @@ async function loadAllVehicles(adminClient: ReturnType<typeof createClient>) {
 async function loadDigestProfiles(adminClient: ReturnType<typeof createClient>) {
   const { data, error } = await adminClient.from('profiles').select('id,email,full_name,role,branch_name');
   if (error) throw error;
-  return (data || []) as DigestProfile[];
+  const profiles = (data || []) as DigestProfile[];
+  /* profiles.email فاضي لمعظم المستخدمين — الإيميل الحقيقي في حسابات الدخول (auth.users) */
+  if (profiles.some((p) => !String(p.email || '').trim())) {
+    const authEmails = new Map<string, string>();
+    for (let page = 1; page <= 20; page++) {
+      const { data: authData, error: authError } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (authError) throw authError;
+      for (const user of authData.users || []) if (user.email) authEmails.set(user.id, user.email);
+      if ((authData.users || []).length < 1000) break;
+    }
+    for (const p of profiles) {
+      if (!String(p.email || '').trim() && p.id && authEmails.has(p.id)) p.email = authEmails.get(p.id)!;
+    }
+  }
+  return profiles;
 }
 
 /* ===== وسيط الإرسال: EmailJS أولًا (لو مُعدّ)، وإلا Resend =====
