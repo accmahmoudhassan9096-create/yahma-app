@@ -94,13 +94,25 @@ async function handleBranchStatusImport(file){
   alert('تم تحديث '+updated+' سيارة.'+(notFound? '\nغير موجودة بالأسطول: '+notFound:'')+(skipped? '\nصفوف متجاهلة: '+skipped:''));
 }
 
-/* رسالة الفحص المنظمة لواتساب — نفس قاعدة الإيميل اليومي: «يحتاج فحص» = أحمر/برتقالي،
-   ومستبعد المسروق/المفقود/المحوّل. مجمّعة حسب الحالة وسطر واحد لكل سيارة. */
+/* رسالة الفحص المنظمة لواتساب — نفس قاعدة الإيميل اليومي وتبويب «الفحص»: «يحتاج فحص» = أحمر/برتقالي،
+   ومستبعد المسروق/المفقود/المحوّل واللي في طابور دفع الفحص. مجمّعة حسب الحالة وسطر واحد لكل سيارة. */
+function inspectionNeeding(cars){
+  const ok=cars.filter(c=>!/مسروق|مفقود|محول/.test(String(c.carStatus||'')));
+  let tab=ok;
+  try{
+    if(typeof fleetForTab==='function'){
+      const ids=new Set(fleetForTab('renewals', ok).map(c=>String(c.id)));
+      tab=ok.filter(c=>ids.has(String(c.id)));
+    }
+  }catch(e){}
+  return tab.filter(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; return l==='red'||l==='amber'; });
+}
+
 function buildInspectionBranchMessage(branchName){
   const st=branchStats(branchName);
   const cars=st.cars.filter(c=>!/مسروق|مفقود|محول/.test(String(c.carStatus||'')));
   const groups={red:[],amber:[]};
-  cars.forEach(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; if(groups[l]) groups[l].push(c); });
+  inspectionNeeding(st.cars).forEach(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; if(groups[l]) groups[l].push(c); });
   const total=groups.red.length+groups.amber.length;
   const date=(typeof fmtDate==='function'?fmtDate(new Date()):new Date().toISOString().slice(0,10));
   const lines=['📋 *تقرير الفحص — '+branchName+'*','📅 '+date,'🚗 تحتاج فحصًا: *'+total+'* من '+cars.length,'————————————'];
@@ -241,11 +253,7 @@ function whatsappBranch(branchName, kind){
 
 /* عدد سيارات الفرع المطلوب فحصها — نفس قاعدة الرسالة والإيميل اليومي */
 function branchInspectionPending(branchName){
-  return branchStats(branchName).cars.filter(c=>{
-    if(/مسروق|مفقود|محول/.test(String(c.carStatus||''))) return false;
-    const l=inspectionDisplayStatus(c.inspectionStatus).level;
-    return l==='red'||l==='amber';
-  }).length;
+  return inspectionNeeding(branchStats(branchName).cars).length;
 }
 
 /* واتساب لكل الفروع بالدور — مفيش إرسال تلقائي: كل فرع بيفتح محادثته والرسالة جاهزة
