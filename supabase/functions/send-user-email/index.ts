@@ -101,8 +101,9 @@ function inspectionLevel(value: unknown): 'green' | 'amber' | 'red' | 'grey' {
 
 type DigestProfile = { id?: string; email?: string | null; full_name?: string | null; role?: string | null; branch_name?: string | null };
 
-function buildInspectionDigests(vehicles: Record<string, unknown>[], profiles: DigestProfile[], date: string) {
-  const cars = flattenCars(vehicles).filter((car) => !/مسروق|مفقود|محول/.test(String(car.carstatus ?? car.carStatus ?? '')));
+function buildInspectionDigests(vehicles: Record<string, unknown>[], profiles: DigestProfile[], date: string, queuedCarIds: Set<string> = new Set()) {
+  /* نفس قاعدة تبويب «الفحص» في التطبيق: السيارة اللي في طابور دفع الفحص (تحت الدفع/تم الدفع/مجددة) ما تتحسبش */
+  const cars = flattenCars(vehicles).filter((car) => !queuedCarIds.has(String(car.car_id ?? car.id ?? ''))).filter((car) => !/مسروق|مفقود|محول/.test(String(car.carstatus ?? car.carStatus ?? '')));
   const pendingByBranch = new Map<string, { plate: string; label: string }[]>();
   let pendingTotal = 0;
   for (const car of cars) {
@@ -152,6 +153,17 @@ async function loadAllVehicles(adminClient: ReturnType<typeof createClient>) {
     if (!data || data.length < 1000) break;
   }
   return vehicles;
+}
+
+async function loadQueuedCarIds(adminClient: ReturnType<typeof createClient>) {
+  const ids = new Set<string>();
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const { data, error } = await adminClient.from('inspection_payments').select('car_id,status').in('status', ['pending', 'paid', 'renewed']).range(offset, offset + 999);
+    if (error) throw error;
+    for (const row of data || []) if (row.car_id) ids.add(String(row.car_id));
+    if (!data || data.length < 1000) break;
+  }
+  return ids;
 }
 
 async function loadDigestProfiles(adminClient: ReturnType<typeof createClient>) {
@@ -472,7 +484,7 @@ async function runSchedule(adminClient: ReturnType<typeof createClient>, fromEma
     const outcomes: Record<string, unknown>[] = [];
     for (const kind of claims) {
       if (kind === 'daily') {
-        const built = buildInspectionDigests(vehicles, await loadDigestProfiles(adminClient), now.date);
+        const built = buildInspectionDigests(vehicles, await loadDigestProfiles(adminClient), now.date, await loadQueuedCarIds(adminClient));
         let sent = 0;
         let failed = 0;
         let firstError: string | null = null;
@@ -609,7 +621,7 @@ Deno.serve(async (req) => {
     if (action === 'preview_inspection_digest') {
       if (profile.role !== 'admin') throw new Error('المعاينة متاحة للمدير فقط');
       const date = riyadhNow().date;
-      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date);
+      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date, await loadQueuedCarIds(adminClient));
       const sampleAll = built.digests.find((d) => d.scope === 'كل الفروع');
       const sampleBranch = [...built.digests].filter((d) => d.scope !== 'كل الفروع').sort((a, b) => b.count - a.count)[0];
       return response({
@@ -625,7 +637,7 @@ Deno.serve(async (req) => {
       const callerEmail = String(caller.email || '').trim();
       if (!callerEmail) throw new Error('حسابك ما له بريد');
       const date = riyadhNow().date;
-      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date);
+      const built = buildInspectionDigests(await loadAllVehicles(adminClient), await loadDigestProfiles(adminClient), date, await loadQueuedCarIds(adminClient));
       const sampleAll = built.digests.find((d) => d.scope === 'كل الفروع');
       const sampleBranch = [...built.digests].filter((d) => d.scope !== 'كل الفروع').sort((a, b) => b.count - a.count)[0];
       let sent = 0;
