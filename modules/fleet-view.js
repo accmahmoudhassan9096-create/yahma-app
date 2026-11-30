@@ -446,7 +446,42 @@
     if(stage) return stage;
     return inspectionState(c).level!=='green' ? 'الفحص' : '—';
   }
-  const exportStageLabel=c=>tabLabelOf(c,getPaymentStages());
+  /* ⭐ مصدر واحد لكل أعمدة التصدير في الأسطول.
+     كان فيه ٤ قوائم مختلفة (شريط التصدير / تصدير الموديول / PDF / مخصص)،
+     فكل زرار بيطلّع حاجة مختلفة والبيانات بتطلع ناقصة. دلوقتي كلهم
+     بيقرروا من هنا — كل عمود ظاهر في الجدول + كل الحقول التانية. */
+  const FLEET_EXPORT_COLUMNS = [
+    { key:'plate',          label:'رقم اللوحة',         get:(c,s)=>c.plate||'—' },
+    { key:'brand',          label:'الماركة',            get:(c,s)=>c.brand||'—' },
+    { key:'type',           label:'النوع',              get:(c,s)=>c.type||'—' },
+    { key:'model',          label:'الموديل',            get:(c,s)=>c.model||'—' },
+    { key:'serial',         label:'الرقم التسلسلي',     get:(c,s)=>c.serial||'—' },
+    { key:'cardNumber',     label:'رقم البطاقة',        get:(c,s)=>(typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber)||'—' },
+    { key:'cardStatus',     label:'حالة البطاقة',       get:(c,s)=>cardState(c).label },
+    { key:'cardExpiry',     label:'تاريخ نهاية البطاقة', get:(c,s)=>fmtDate(c.cardExpiry) },
+    { key:'licenseStatus',  label:'حالة الرخصة',        get:(c,s)=>licenseState(c).label },
+    { key:'licenseExpiry',  label:'تاريخ نهاية الرخصة', get:(c,s)=>fmtDate(c.licenseExpiry) },
+    { key:'inspectionStatus', label:'حالة الفحص',       get:(c,s)=>displayInspection(c,s).label },
+    { key:'paymentStage',   label:'التبويب',            get:(c,s)=>tabLabelOf(c,s) },
+    { key:'owner',          label:'المالك',             get:(c,s)=>c.owner||'—' },
+    { key:'branch',         label:'الفرع',              get:(c,s)=>c.branch||'—' },
+    { key:'carStatus',      label:'حالة السيارة',       get:(c,s)=>textTag(c.carStatus).label||'—' },
+    { key:'prepStatus',     label:'حالة التجهيز',       get:(c,s)=>prepStatusForCar(c).label },
+    { key:'readiness',      label:'الجاهزية',           get:(c,s)=>{try{return vehicleReadiness(c).label}catch(e){return'—'}} },
+    { key:'insuranceStatus',label:'حالة التأمين',       get:(c,s)=>textTag(c.insuranceStatus).label },
+    { key:'odometer',       label:'كم الحالي',          get:(c,s)=>String(c.odometer??'').trim()||'—' },
+    { key:'city',           label:'المدينة',            get:(c,s)=>c.city||'—' },
+    { key:'nextService',    label:'الصيانة القادمة',    get:(c,s)=>fmtDate(c.nextService) },
+    { key:'notes',          label:'ملاحظات',            get:(c,s)=>c.notes||'—' }
+  ];
+  function colLetter(n){let s='';while(n>0){n--;s=String.fromCharCode(65+(n%26))+s;n=Math.floor(n/26);}return s;}
+  function fleetExportData(rows){
+    const stages=getPaymentStages();
+    return {
+      headers:FLEET_EXPORT_COLUMNS.map(col=>col.label),
+      data:rows.map(c=>FLEET_EXPORT_COLUMNS.map(col=>col.get(c,stages)))
+    };
+  }
   const matchesQuick=(c,q,stages)=>{
     const card=cardState(c).level!=='green';
     const lic=licenseState(c).level!=='green';
@@ -526,16 +561,20 @@
     _filterCacheKey=_ck; _filterCacheRows=rows;
     return rows;
   }
-  window._yahmaCurrentPdfData=()=>{const stages=getPaymentStages();return {title:'نتائج الأسطول المفلترة',subtitle:'عدد السيارات: '+getFilteredRows().length,headers:['رقم اللوحة','الماركة','النوع','الموديل','كم الحالي','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','التبويب','حالة التأمين','الكارت'],rows:getFilteredRows().map(c=>[c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.odometer||'\u2014',c.branch||'—',c.owner||'—',c.carStatus||'—',vehicleReadiness(c).label,licenseState(c).label,displayInspection(c,stages).label,tabLabelOf(c,stages),textTag(c.insuranceStatus).label,cardState(c).label])};};
+  /* شريط التصدير في الأعلى (Excel + PDF + واتساب) بيقرأ من هنا —
+     لازم يكون نفس قائمة أعمدة الجدول بالظبط، من غير حذف. */
+  window._yahmaCurrentPdfData=()=>{
+    const rows=getFilteredRows();
+    const d=fleetExportData(rows);
+    return {title:'نتائج الأسطول المفلترة',subtitle:'عدد السيارات: '+rows.length,headers:d.headers,rows:d.data};
+  };
   async function exportRows(rows){
     if(!rows.length){alert('لا توجد سيارات مطابقة للفلاتر لتصديرها.');return;}
     if(!(await ensureXlsxReady())){ alert('مكتبة Excel غير متاحة. تأكد من الاتصال بالإنترنت.'); return; }
-    const stages=getPaymentStages();
-    const headers=['رقم اللوحة','الماركة','النوع','الموديل','الرقم التسلسلي','رقم البطاقة','حالة البطاقة','تاريخ نهاية البطاقة','حالة الرخصة','تاريخ نهاية الرخصة','حالة الفحص','التبويب','المالك','الفرع','حالة السيارة','حالة التجهيز'];
-    const data=rows.map(c=>[c.plate,c.brand,c.type,c.model,c.serial,(typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber),cardState(c).label,c.cardExpiry,c.licenseStatus, c.licenseExpiry,displayInspection(c,stages).label,tabLabelOf(c,stages),c.owner,c.branch,c.carStatus,prepStatusForCar(c).label]);
-    const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
-    ws['!cols']=headers.map((_,i)=>({wch:[18,15,15,16,24,18,18,19,18,19,18,20,14,18,18,18][i]||18}));
-    ws['!autofilter']={ref:`A1:O${data.length+1}`};
+    const d=fleetExportData(rows);
+    const ws=XLSX.utils.aoa_to_sheet([d.headers,...d.data]);
+    ws['!cols']=d.headers.map(()=>({wch:18}));
+    ws['!autofilter']={ref:`A1:${colLetter(d.headers.length)}${d.data.length+1}`};
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'نتائج الفلترة');
     XLSX.writeFile(wb,`سيارات-الأسطول-المفلترة-${todayStr()}.xlsx`);
   }
@@ -944,46 +983,28 @@
     const rows=getFilteredRows();
     if(!rows.length){alert('لا توجد نتائج مطابقة للفلاتر.');return;}
     if(fmt==='pdf'){
-      const headers=['رقم اللوحة','الماركة','النوع','الموديل','الفرع','المالك','حالة السيارة','الجاهزية','الرخصة','الفحص','التبويب','الكارت'];
-      const data=rows.map(c=>{
-        let rdy='—'; try{rdy=vehicleReadiness(c).label}catch(e){yahmaErr(e,'fleet.js:656');}
-        return [c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.branch||'—',c.owner||'—',c.carStatus||'—',rdy,licenseState(c).label,displayInspection(c,getPaymentStages()).label,exportStageLabel(c),cardState(c).label];
-      });
+      const d=fleetExportData(rows);
       const name='نتائج-الأسطول-مفلتر-'+new Date().toISOString().slice(0,10)+'.pdf';
       if(window.YahmaExport&&window.YahmaExport.exportTablePdf){
-        window.YahmaExport.exportTablePdf({title:'نتائج الأسطول المفلترة',subtitle:'عدد السجلات: '+rows.length,headers:headers,rows:data,buttonId:'fleet-export-pdf',filename:name});
-      } else if(typeof openPrintWindow==='function') openPrintWindow('نتائج الأسطول المفلترة','عدد السجلات: '+rows.length,headers,data);
+        window.YahmaExport.exportTablePdf({title:'نتائج الأسطول المفلترة',subtitle:'عدد السجلات: '+rows.length,headers:d.headers,rows:d.data,buttonId:'fleet-export-pdf',filename:name});
+      } else if(typeof openPrintWindow==='function') openPrintWindow('نتائج الأسطول المفلترة','عدد السجلات: '+rows.length,d.headers,d.data);
       else alert('تعذر فتح نافذة PDF');
       return;
     }
     exportRows(rows);
   };
 
-  /* ===== تصدير مخصص — اختيار الأعمدة ===== */
-  const EXPORT_COLUMNS = [
-    { key:'plate', label:'رقم اللوحة', get:c=>c.plate||'—' },
-    { key:'brand', label:'الماركة', get:c=>c.brand||'—' },
-    { key:'type', label:'النوع', get:c=>c.type||'—' },
-    { key:'model', label:'الموديل', get:c=>c.model||'—' },
-    { key:'serial', label:'الرقم التسلسلي', get:c=>c.serial||'—' },
-    { key:'cardNumber', label:'رقم البطاقة', get:c=>(typeof fmtCardNumber==='function'?fmtCardNumber(c.cardNumber):c.cardNumber)||'—' },
-    { key:'cardStatus', label:'حالة البطاقة', get:c=>cardState(c).label },
-    { key:'cardExpiry', label:'تاريخ نهاية البطاقة', get:c=>fmtDate(c.cardExpiry) },
-    { key:'licenseStatus', label:'حالة الرخصة', get:c=>licenseState(c).label },
-    { key:'licenseExpiry', label:'تاريخ نهاية الرخصة', get:c=>fmtDate(c.licenseExpiry) },
-    { key:'inspectionStatus', label:'حالة الفحص', get:c=>displayInspection(c,getPaymentStages()).label },
-    { key:'paymentStage', label:'التبويب', get:c=>exportStageLabel(c) },
-    { key:'insuranceStatus', label:'حالة التأمين', get:c=>textTag(c.insuranceStatus).label },
-    { key:'owner', label:'المالك', get:c=>c.owner||'—' },
-    { key:'branch', label:'الفرع', get:c=>c.branch||'—' },
-    { key:'city', label:'المدينة', get:c=>c.city||'—' },
-    { key:'carStatus', label:'حالة السيارة', get:c=>c.carStatus||'—' },
-    { key:'readiness', label:'الجاهزية', get:c=>{try{return vehicleReadiness(c).label}catch(e){return'—'}} },
-    { key:'prepStatus', label:'حالة التجهيز', get:c=>prepStatusForCar(c).label },
-    { key:'odometer', label:'العداد', get:c=>String(c.odometer??'').trim()||'—' },
-    { key:'nextService', label:'الصيانة القادمة', get:c=>fmtDate(c.nextService) },
-    { key:'notes', label:'ملاحظات', get:c=>c.notes||'—' },
-  ];
+  /* ===== تصدير مخصص — اختيار الأعمدة =====
+     نفس مصدر أعمدة التصدير العادي — مفيش قائمة تانية منفصلة. */
+  const EXPORT_COLUMNS = FLEET_EXPORT_COLUMNS;
+  function customExportData(sel,rows){
+    const stages=getPaymentStages();
+    const cols=sel.map(k=>FLEET_EXPORT_COLUMNS.find(c=>c.key===k));
+    return {
+      headers:cols.map(c=>c.label),
+      data:rows.map(c=>cols.map(col=>col.get(c,stages)))
+    };
+  }
 
   function buildColumnCheckboxes(){
     const container=document.getElementById('export-columns-list');
@@ -1020,8 +1041,8 @@
     const sel=[...checked].map(cb=>cb.dataset.key);
     const rows=getFilteredRows();
     if(!rows.length){alert('لا توجد نتائج مطابقة للفلاتر.');return;}
-    const headers=sel.map(k=>EXPORT_COLUMNS.find(c=>c.key===k).label);
-    const data=rows.map(c=>sel.map(k=>EXPORT_COLUMNS.find(cc=>cc.key===k).get(c)));
+    const d=customExportData(sel,rows);
+    const headers=d.headers, data=d.data;
     const name='سيارات-مخصص-'+new Date().toISOString().slice(0,10)+'.xlsx';
     if(window.YahmaExport&&window.YahmaExport.exportRowsToExcel){
       window.YahmaExport.exportRowsToExcel(name,'سيارات مخصص',headers,data);
@@ -1037,11 +1058,11 @@
     const sel=[...checked].map(cb=>cb.dataset.key);
     const rows=getFilteredRows();
     if(!rows.length){alert('لا توجد نتائج مطابقة للفلاتر.');return;}
-    const headers=sel.map(k=>EXPORT_COLUMNS.find(c=>c.key===k).label);
-    const data=rows.map(c=>sel.map(k=>EXPORT_COLUMNS.find(cc=>cc.key===k).get(c)));
+    const d=customExportData(sel,rows);
+    const headers=d.headers, data=d.data;
     const name='سيارات-مخصص-'+new Date().toISOString().slice(0,10)+'.pdf';
     if(window.YahmaExport&&window.YahmaExport.exportTablePdf){
-      window.YahmaExport.exportTablePdf({title:'تصدير مخصص — نتائج الأسطول',subtitle:'عدد السجلات: '+rows.length,headers,rows,data,buttonId:'fleet-export-custom-pdf',filename:name});
+      window.YahmaExport.exportTablePdf({title:'تصدير مخصص — نتائج الأسطول',subtitle:'عدد السجلات: '+rows.length,headers:headers,rows:data,buttonId:'fleet-export-custom-pdf',filename:name});
     } else if(typeof openPrintWindow==='function') {
       openPrintWindow('تصدير مخصص — نتائج الأسطول','عدد السجلات: '+rows.length,headers,data);
     } else {
