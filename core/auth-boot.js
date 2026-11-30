@@ -499,14 +499,22 @@ function initAuthUI(){
     if(!email||!pass){ errEl.textContent='من فضلك أدخل البريد وكلمة المرور'; return; }
     loginBtn.disabled=true; loginBtn.textContent='جارِ الدخول...';
     errEl.textContent='';
+    let loginTimer=null;
     try{
       if(!window.supabaseReady || !window.supabaseClient){
         throw new Error('خدمة Supabase غير متاحة. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.');
       }
-      const { data, error } = await window.supabaseClient.auth.signInWithPassword({
-        email: email,
-        password: pass
+      /* ⭐ كان الدخول يفضل «جارِ الدخول...» للأبد لو خادم Supabase
+         ما ردّش (مشكلة شبكة/مشروع متوقف). مفيش حد زمني في مكالمة
+         signInWithPassword، فبنضيف واحد ourselves عشان المستخدم يشوف
+         سبب واضح بدل ما يفضل مستني. */
+      const loginPromise=window.supabaseClient.auth.signInWithPassword({ email: email, password: pass });
+      const timeoutPromise=new Promise(function(_,reject){
+        loginTimer=setTimeout(function(){
+          reject(new Error('NETWORK_TIMEOUT'));
+        },15000);
       });
+      const { data, error } = await Promise.race([loginPromise,timeoutPromise]);
       if(error) throw error;
       if(data && data.user){
         activateAuthenticatedSession(data.user);
@@ -517,14 +525,19 @@ function initAuthUI(){
         'Invalid login credentials':'البريد أو كلمة المرور غير صحيحة',
         'Email not confirmed':'البريد غير مؤكد — راجع بريدك أو اطلب من المدير تفعيل الحساب',
         'Too many requests':'محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى',
-        'User not found':'لا يوجد حساب بهذا البريد — اطلب من المدير إنشاء حساب لك'
+        'User not found':'لا يوجد حساب بهذا البريد — اطلب من المدير إنشاء حساب لك',
+        'NETWORK_TIMEOUT':'تعذّر الاتصال بخادم الدخول (انتهت المهلة). جرّب شبكة تانية أو متصفح تاني، ولو استمرت المشكلة راجع حالة مشروع Supabase.'
       };
       let msg = map[e.message] || e.message || 'تعذر تسجيل الدخول';
+      if(e.message==='NETWORK_TIMEOUT' || /fetch|network|timeout|failed|ECONN|unable/i.test(String(e.message||''))){
+        msg='تعذّر الاتصال بخادم الدخول. تأكد من الإنترنت وجرّب شبكة تانية — ولو استمرت، راجع حالة مشروع Supabase.';
+      }
       if(location.protocol==='file:'){
         msg+=' — جرّب الوضع المحلي أو افتح الصفحة عبر استضافة/خادم وليس كملف مباشر.';
       }
       errEl.textContent=msg;
     } finally {
+      if(loginTimer) clearTimeout(loginTimer);
       loginBtn.disabled=false; loginBtn.textContent='دخول';
     }
   };
