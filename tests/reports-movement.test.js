@@ -56,7 +56,7 @@ function loadReports(fleet) {
     YahmaUtils: {
       carStatusOut: () => false,
       daysFromNow: () => 10,
-      inspectionDisplayStatus: (st) => ({ label: st, level: 'green' }),
+      inspectionDisplayStatus: (v) => ({ label: v && typeof v === 'object' ? (v.inspectionStatus || '') : v, level: 'green' }),
       textTag: (st) => ({ label: st, level: 'green' }),
       regionOfBranch: () => 'central',
       REGION_DEFS: [{ id: 'central', label: 'المنطقة الوسطى' }]

@@ -1395,7 +1395,7 @@ function bindDashboardEvents(content, context, state) {
     } catch (_) {}
     try {
       if (typeof window.inspectionDisplayStatus === 'function') {
-        const st = window.inspectionDisplayStatus(car.inspectionStatus);
+        const st = window.inspectionDisplayStatus(car);
         if (st && st.level === 'red') {
           return { tab: 'renewals', label: 'الفحص', tagClass: 'gs-tab-renewals' };
         }

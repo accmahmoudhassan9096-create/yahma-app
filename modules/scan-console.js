@@ -18,11 +18,11 @@
     inspection: {
       label: 'الفحص', head: 'غير المفحوصة', unit: 'فحص',
       classify: function (c) {
-        var st = (typeof inspectionDisplayStatus === 'function') ? inspectionDisplayStatus(c.inspectionStatus) : { level: 'grey', label: '—' };
+        var st = (typeof inspectionDisplayStatus === 'function') ? inspectionDisplayStatus(c) : { level: 'grey', label: '—' };
         return st.level === 'green' ? 'good' : st.level === 'red' ? 'bad' : 'unknown';
       },
       statusLabel: function (c) {
-        var st = (typeof inspectionDisplayStatus === 'function') ? inspectionDisplayStatus(c.inspectionStatus) : null;
+        var st = (typeof inspectionDisplayStatus === 'function') ? inspectionDisplayStatus(c) : null;
         return (st && st.label) || '—';
       }
     },

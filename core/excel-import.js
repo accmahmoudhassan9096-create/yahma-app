@@ -379,7 +379,7 @@ async function exportCurrentTabPDF(){
       ['نسبة الجاهزية', st.pct+'%'],
       ['كارت يحتاج متابعة', String(fleet.filter(c=>cardDisplayStatus(c.cardExpiry,c.cardStatus).level!=='green').length)],
       ['رخصة تحتاج متابعة', String(fleet.filter(c=>licenseDisplayStatus(c.licenseExpiry).level!=='green').length)],
-      ['فحص غير سليم', String(fleet.filter(c=>inspectionDisplayStatus(c.inspectionStatus).level!=='green').length)],
+      ['فحص غير سليم', String(fleet.filter(c=>inspectionDisplayStatus(c).level!=='green').length)],
       ['تحت الصيانة', String(fleet.filter(c=>String(c.carStatus||'').includes('صيانة')).length)],
       ['خارج الخدمة', String(fleet.filter(c=>String(c.carStatus||'').includes('خارج')).length)],
       ['محولة غير مستلمة', String(fleet.filter(c=>String(c.carStatus||'').includes('محول')).length)],
@@ -413,7 +413,7 @@ async function exportCurrentTabPDF(){
       return [c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.branch||'—',c.owner||'—',c.carStatus||'—',
         cardDisplayStatus(c.cardExpiry,c.cardStatus).label,
         licenseDisplayStatus(c.licenseExpiry).label,
-        inspectionDisplayStatus(c.inspectionStatus).label,
+        inspectionDisplayStatus(c).label,
         rdy.label];
     });
     await downloadTablePdf('تقرير الأسطول','قائمة سيارات الأسطول',headers,rows);
@@ -434,7 +434,7 @@ async function exportCurrentTabPDF(){
           const got=String(c.carStatus||'');
           if(!carStatusMatch(got,carSt)) return false;
         }
-        if(insp && inspectionDisplayStatus(c.inspectionStatus).level!==insp) return false;
+        if(insp && inspectionDisplayStatus(c).level!==insp) return false;
         if(lic && dateStatus(c.licenseExpiry).level!==lic) return false;
         return true;
       });
@@ -442,7 +442,7 @@ async function exportCurrentTabPDF(){
     const headers=['رقم اللوحة','الماركة','المالك','الفرع','حالة السيارة','حالة الفحص','حالة الرخصة','تاريخ انتهاء الرخصة'];
     const rows=list.map(c=>[
       c.plate||'—',c.brand||'—',c.owner||'—',c.branch||'—',c.carStatus||'—',
-      inspectionDisplayStatus(c.inspectionStatus).label,
+      inspectionDisplayStatus(c).label,
       licenseDisplayStatus(c.licenseExpiry).label,
       fmtDate(c.licenseExpiry)
     ]);

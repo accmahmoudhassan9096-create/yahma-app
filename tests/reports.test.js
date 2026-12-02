@@ -18,7 +18,8 @@ function loadReportsModule(customFleet, customPayments) {
     YahmaUtils: {
       carStatusOut: (st) => st === 'خارج الأسطول',
       daysFromNow: (d) => 10,
-      inspectionDisplayStatus: (st) => ({ label: st, level: st === 'تم الفحص' ? 'green' : 'red' }),
+      /* الكود بتمرّر كائن السيارة (قاعدة الرخصة) — المحاكي يقبل الاتنين */
+      inspectionDisplayStatus: (v) => { const st = v && typeof v === 'object' ? (v.inspectionStatus || '') : v; return { label: st, level: st === 'تم الفحص' ? 'green' : 'red' }; },
       textTag: (st) => ({ label: st, level: st === 'ساري' ? 'green' : 'red' }),
       regionOfBranch: () => 'central',
       REGION_DEFS: [{ id: 'central', label: 'المنطقة الوسطى' }]

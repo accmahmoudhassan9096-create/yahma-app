@@ -247,7 +247,7 @@
         <label>صلاحية البطاقة<select id="ff-card-condition"><option value="">كل الحالات</option><option value="green">🟢 سارية</option><option value="amber">🟡 قريبة الانتهاء</option><option value="red">🔴 منتهية / غير سارية</option></select></label>
         <label>حالة الرخصة<select id="ff-license-status"><option value="">كل الحالات</option><option>نشط</option><option>ملغى</option><option>موقوف</option><option>منتهي</option></select></label>
         <label>صلاحية الرخصة<select id="ff-license-condition"><option value="">كل الحالات</option><option value="green">🟢 سارية</option><option value="amber">🟡 قريبة الانتهاء</option><option value="red">🔴 منتهية / غير سارية</option></select></label>
-        <label>حالة الفحص<select id="ff-inspection-status"><option value="">كل الحالات</option><option>تم الفحص</option><option>لم يفحص</option></select></label>
+        <label>حالة الفحص<select id="ff-inspection-status"><option value="">كل الحالات</option><option>ساري</option><option>تحتاج فحص</option></select></label>
         <label>نتيجة الفحص<select id="ff-inspection-condition"><option value="">كل الحالات</option><option value="green">🟢 تم الفحص</option><option value="red">🔴 لم يفحص</option></select></label>
         <label>المالك<select id="ff-owner">${optionList(uniq('owner'),'كل الملاك')}</select></label>
         <label>الفرع<select id="ff-branch">${optionList(uniq('branch'),'كل الفروع')}</select></label>
@@ -375,7 +375,10 @@
         fleet.length,
         /* حالة طابور الدفع بتتغيّر من تبويبات تانية — لازم تدخل في مفتاح
            الكاش عشان الفلتر ما يفضلش على نسخة قديمة بعد ما سيارة تدخل/تطلع. */
-        Array.from(getPaymentStages().entries()).sort().map(function(e){return e[0]+':'+e[1];}).join(',')
+        Array.from(getPaymentStages().entries()).sort().map(function(e){return e[0]+':'+e[1];}).join(','),
+        /* قاعدة الفحص بتتغير كل يوم (رخصة تدخل نطاق الـ 3 شهور) —
+           النهاردة داخل المفتاح عشان التصنيف ما يفضلش مجمد لو التاب فاتح. */
+        (typeof todayStr==='function'?todayStr():new Date().toISOString().slice(0,10))
       ].join('\x1f');
     }catch(e){ return String(Date.now()); }
   }
@@ -406,7 +409,8 @@
   const fleetAdminMoveSelectedCars = (t) => FleetBulk.fleetAdminMoveSelectedCars(bulkCtx, t);
   const cardState=c=>cardDisplayStatus(c.cardExpiry,c.cardStatus);
   const licenseState=c=>licenseDisplayStatus(c.licenseExpiry);
-  const inspectionState=c=>inspectionDisplayStatus(c.inspectionStatus);
+  /* الفحص بيتحسب من تاريخ الرخصة (قاعدة 3 شهور) — مش من الحقل المخزّن. */
+  const inspectionState=c=>inspectionDisplayStatus(c);
   const docIssueCount=c=>[cardState(c),licenseState(c),inspectionState(c)].filter(s=>s.level!=='green').length;
 
   /* ===== مكان السيارة في المنصة (عمود «التبويب») =====
@@ -528,7 +532,7 @@
       if(fModel && c.model!==fModel) continue;
       if(fCardSt && String(c.cardStatus||'')!==fCardSt) continue;
       if(fLicSt && String(c.licenseStatus||'')!==fLicSt) continue;
-      if(fInspSt && String(c.inspectionStatus||'')!==fInspSt) continue;
+      if(fInspSt && displayInspection(c,paymentStages).label!==fInspSt) continue;
       if(fOwner && c.owner!==fOwner) continue;
       if(fBranch && c.branch!==fBranch) continue;
       if(plateSet && !plateSet.has(String(c.plate||''))) continue;

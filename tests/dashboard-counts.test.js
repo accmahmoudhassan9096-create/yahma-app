@@ -75,9 +75,9 @@ test('أرقام لوحة التحكم تطابق أرقام التبويبات 
     { id: 3, plate: '3333-CCC', inspectionStatus: 'تم الفحص', licenseExpiry: '2028-01-01', insuranceStatus: 'ساري', cardExpiry: '2020-01-01' },
     // car 4: Insurance expired (red), others valid
     { id: 4, plate: '4444-DDD', inspectionStatus: 'تم الفحص', licenseExpiry: '2028-01-01', insuranceStatus: 'منتهي', cardExpiry: '2028-01-01' },
-    // car 5: Inspection expired (red), others valid
+    // car 5: حقل الفحص قديم «منتهي» بس الرخصة بعيدة — حسب القاعدة الجديدة الفحص ساري
     { id: 5, plate: '5555-EEE', inspectionStatus: 'منتهي', licenseExpiry: '2028-01-01', insuranceStatus: 'ساري', cardExpiry: '2028-01-01' },
-    // car 6: License near expiry (soon/amber) - should NOT count as red in tabs
+    // car 6: الرخصة خلال 15 يوم → تحتاج فحص حتى لو الحقل المخزّن «تم الفحص»
     { id: 6, plate: '6666-FFF', inspectionStatus: 'تم الفحص', licenseExpiry: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10), insuranceStatus: 'ساري', cardExpiry: '2028-01-01' }
   ];
 
@@ -93,9 +93,9 @@ test('أرقام لوحة التحكم تطابق أرقام التبويبات 
   assert.strictEqual(state.renIns, tabInsurance.length, 'renIns must match insurance-renewals tab count');
   assert.strictEqual(state.renCard, tabCards.length, 'renCard must match inspections tab count');
 
-  // Verify that car 6 (near expiry) did NOT inflate the expired counts
+  // car 6 خلال 3 شهور → مطلوب فحص، بس مش «رخصة منتهية»
   assert.strictEqual(state.renLic, 1, 'Only car 2 has expired license');
-  assert.strictEqual(state.renInsp, 1, 'Only car 5 has expired inspection');
+  assert.strictEqual(state.renInsp, 2, 'قاعدة الفحص: الرخصة المنتهية (car 2) + الرخصة خلال 3 شهور (car 6)');
   assert.strictEqual(state.renIns, 1, 'Only car 4 has expired insurance');
   assert.strictEqual(state.renCard, 1, 'Only car 3 has expired card');
 

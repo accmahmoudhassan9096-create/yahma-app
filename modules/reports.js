@@ -209,7 +209,7 @@
         model.insurance[insKey]++;
       }
       if (typeof u.inspectionDisplayStatus === 'function') {
-        var insp = u.inspectionDisplayStatus(car.inspectionStatus);
+        var insp = u.inspectionDisplayStatus(car);
         var inspKey = levelKey(insp && insp.level);
         model.inspection[inspKey]++;
       }
@@ -799,7 +799,7 @@
 
       var payInfo = pData.carMap[String(car.id)];
       var isInspNeeded = (typeof global.YahmaUtils !== 'undefined' && typeof global.YahmaUtils.inspectionDisplayStatus === 'function')
-        ? global.YahmaUtils.inspectionDisplayStatus(car.inspectionStatus).level !== 'green'
+        ? global.YahmaUtils.inspectionDisplayStatus(car).level !== 'green'
         : (car.inspectionStatus === 'لم يفحص');
 
       if (payInfo) {
@@ -1357,7 +1357,7 @@
       }
       var inspectionBad = false;
       if (typeof u.inspectionDisplayStatus === 'function') {
-        var inspectionTag = u.inspectionDisplayStatus(car.inspectionStatus);
+        var inspectionTag = u.inspectionDisplayStatus(car);
         inspectionBad = !!inspectionTag && inspectionTag.level === 'red';
       }
       if (cardBad) { rec.card++; needCardTotal++; }

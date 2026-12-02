@@ -105,14 +105,14 @@ function inspectionNeeding(cars){
       tab=ok.filter(c=>ids.has(String(c.id)));
     }
   }catch(e){}
-  return tab.filter(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; return l==='red'||l==='amber'; });
+  return tab.filter(c=>{ const l=inspectionDisplayStatus(c).level; return l==='red'||l==='amber'; });
 }
 
 function buildInspectionBranchMessage(branchName){
   const st=branchStats(branchName);
   const cars=st.cars.filter(c=>!/مسروق|مفقود|محول/.test(String(c.carStatus||'')));
   const groups={red:[],amber:[]};
-  inspectionNeeding(st.cars).forEach(c=>{ const l=inspectionDisplayStatus(c.inspectionStatus).level; if(groups[l]) groups[l].push(c); });
+  inspectionNeeding(st.cars).forEach(c=>{ const l=inspectionDisplayStatus(c).level; if(groups[l]) groups[l].push(c); });
   const total=groups.red.length+groups.amber.length;
   const date=(typeof fmtDate==='function'?fmtDate(new Date()):new Date().toISOString().slice(0,10));
   const lines=['📋 *تقرير الفحص — '+branchName+'*','📅 '+date,'🚗 تحتاج فحصًا: *'+total+'* من '+cars.length,'————————————'];
@@ -142,7 +142,7 @@ function buildBranchMessage(branchName, kind){
   lines.push('التاريخ: '+(typeof fmtDate==='function'?fmtDate(new Date()):new Date().toISOString().slice(0,10)));
   lines.push('————————————');
   let list=st.cars;
-  if(kind==='insp') list=st.cars.filter(c=>inspectionDisplayStatus(c.inspectionStatus).level!=='green');
+  if(kind==='insp') list=st.cars.filter(c=>inspectionDisplayStatus(c).level!=='green');
   else if(kind==='card') list=st.cars.filter(c=>cardDisplayStatus(c.cardExpiry,c.cardStatus).level!=='green');
   else if(kind==='lic') list=st.cars.filter(c=>licenseDisplayStatus(c.licenseExpiry).level!=='green');
   else if(kind==='summary'){
@@ -160,7 +160,7 @@ function buildBranchMessage(branchName, kind){
   if(!list.length) lines.push('✅ لا توجد عناصر.');
   else list.slice(0,80).forEach((c,i)=>{
     lines.push((i+1)+') '+(c.plate||'—')+' | '+(c.carStatus||'—'));
-    if(kind==='insp') lines.push('   الفحص: '+inspectionDisplayStatus(c.inspectionStatus).label);
+    if(kind==='insp') lines.push('   الفحص: '+inspectionDisplayStatus(c).label);
     if(kind==='card') lines.push('   الكارت: '+cardDisplayStatus(c.cardExpiry,c.cardStatus).label+(c.cardExpiry?' | '+fmtDate(c.cardExpiry):''));
     if(kind==='lic') lines.push('   الرخصة: '+licenseDisplayStatus(c.licenseExpiry).label+(c.licenseExpiry?' | '+fmtDate(c.licenseExpiry):''));
   });
@@ -213,7 +213,7 @@ function whatsappBranch(branchName, kind){
   let list=st.cars, title='ملخص فرع '+branchName, headers, rows, filename;
   kind=kind||'summary';
   if(kind==='insp'){
-    list=st.cars.filter(c=>inspectionDisplayStatus(c.inspectionStatus).level!=='green');
+    list=st.cars.filter(c=>inspectionDisplayStatus(c).level!=='green');
     title='غير المفحوصة — فرع '+branchName;
     headers=['رقم اللوحة','الماركة','الفرع','المالك','حالة السيارة','حالة الفحص','حالة الرخصة','انتهاء الرخصة'];
     rows=carsToInspRows(list);

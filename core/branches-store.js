@@ -223,28 +223,19 @@ function fleetForTab(tab, list){
 
   var lvl = (typeof dateStatus==='function') ? function(d){ return dateStatus(d).level; }
            : function(d){ return d ? 'green' : 'grey'; };
-  var insp = (typeof inspectionDisplayStatus==='function') ? function(c){ return inspectionDisplayStatus(c.inspectionStatus).level; }
-           : function(c){ return c.inspectionStatus==='تم الفحص'?'green':'red'; };
+  /* الفحص بيتحدد من تاريخ الرخصة (قاعدة 3 شهور) — مش من الحقل المخزّن.
+     inspectionDisplayStatus(car) بترجع أخضر لما الرخصة أبعد من 3 شهور. */
+  var insp = (typeof inspectionDisplayStatus==='function') ? function(c){ return inspectionDisplayStatus(c).level; }
+           : function(c){ var d=daysFromNow(c.licenseExpiry); return d!==null && d>90 ? 'green':'red'; };
   var card = (typeof cardDisplayStatus==='function') ? function(c){ return cardDisplayStatus(c.cardExpiry,c.cardStatus).level; }
            : function(c){ return c.cardExpiry ? 'green' : 'grey'; };
   var ins  = (typeof textTag==='function') ? function(c){ return textTag(c.insuranceStatus).level; }
            : function(c){ return String(c.insuranceStatus||'').includes('ساري')?'green':'red'; };
 
-  /* Inspection tab: a car needs inspection when
-     (a) its inspection status is not "done", OR
-     (b) its licence expires within the next 3 months (or already expired),
-         so we renew it together with the inspection instead of finding
-         out the licence has lapsed afterwards. */
-  var licenseSoon = (typeof window.YahmaUtils === 'object' && typeof window.YahmaUtils.expiresWithinMonths === 'function')
-    ? function(c){ return window.YahmaUtils.expiresWithinMonths(c.licenseExpiry, 3); }
-    : function(c){
-        var d=(typeof daysFromNow==='function')?daysFromNow(c.licenseExpiry):null;
-        if(d===null) return false;
-        if(d<0) return true;
-        var lim=new Date(); lim.setHours(0,0,0,0); lim.setMonth(lim.getMonth()+3);
-        return (new Date(String(c.licenseExpiry).slice(0,10)+'T00:00:00'))<=lim;
-      };
-  function needsInspection(c){ return insp(c)!=='green' || licenseSoon(c); }
+  /* تبويب الفحص: السيارة تحتاج فحص لو رخصتها منتهية أو خلال 3 شهور —
+     والقاعدة دي بتتحسب من التاريخ الحالي في كل مرة (بكرا وبعده تتحدث
+     تلقائياً). مصدرها inspectionDisplayStatus(car) في modules/utils.js. */
+  function needsInspection(c){ return insp(c)!=='green'; }
 
   switch(tab){
     case 'renewals': {
@@ -265,7 +256,7 @@ function fleetForTab(tab, list){
           });
         }
       } catch(_) {}
-      return all.filter(function(c){ return insp(c) !== 'green' && !inPayment.has(String(c.id)); });
+      return all.filter(function(c){ return needsInspection(c) && !inPayment.has(String(c.id)); });
     }
     case 'payments':      return window.YahmaPayments ? filterByPaymentIds(all,'pending') : all;
     case 'paid':          return window.YahmaPayments ? filterByPaymentIds(all,'paid') : all;
@@ -381,7 +372,7 @@ function branchStats(name){
     try{ return vehicleReadiness(c).ready; }catch(e){ return false; }
   }).length;
   const insp=cars.filter(c=>{
-    try{ return inspectionDisplayStatus(c.inspectionStatus).level!=='green'; }catch(e){ return false; }
+    try{ return inspectionDisplayStatus(c).level!=='green'; }catch(e){ return false; }
   }).length;
   const card=cars.filter(c=>{
     try{ return cardDisplayStatus(c.cardExpiry,c.cardStatus).level!=='green'; }catch(e){ return false; }

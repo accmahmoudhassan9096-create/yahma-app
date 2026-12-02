@@ -99,7 +99,28 @@
     return { level: status.level, label: labels[status.level] };
   }
 
+  /* ⭐ القاعدة المعتمدة للفحص — بتُحسب من تاريخ نهاية الرخصة، مش من حقل
+     inspectionStatus المخزّن:
+       • الرخصة انتهت (قبل النهاردة)            → السيارة تحتاج فحص
+       • الرخصة خلال 3 شهور من النهاردة          → السيارة تحتاج فحص
+       • الرخصة أبعد من 3 شهور (أو غير منتهية)   → الفحص ساري
+     والحسبة بتتعمل في كل استدعاء على التاريخ الحالي، فبكرا وبعده
+     السيارة بتنتقل تلقائياً من «ساري» لـ «تحتاج فحص» لما تدخل النطاق. */
+  function carInspectionStatus(car) {
+    if (!car || typeof car !== 'object' || !car.licenseExpiry) {
+      return { level: 'grey', label: 'غير محدد' };
+    }
+    if (!expiresWithinMonths(car.licenseExpiry, 3)) {
+      return { level: 'green', label: 'ساري' };
+    }
+    var days = daysFromNow(car.licenseExpiry);
+    return { level: days !== null && days < 0 ? 'red' : 'amber', label: 'تحتاج فحص' };
+  }
+
   function inspectionDisplayStatus(value) {
+    /* لو اتمرّر كائن السيارة (مش نص الحالة) نطبّق قاعدة الرخصة.
+       النص الخام لسه شغال زي ما كان عشان التوافق مع الحقول القديمة. */
+    if (value && typeof value === 'object') return carInspectionStatus(value);
     const t = String(value ?? '').trim();
     if (!t || t === 'غير محدد') return { level: 'grey', label: 'غير محدد' };
     if (t === 'سليم' || t === 'تم الفحص' || t === 'ساري' || t.startsWith('ساري ') || t === 'مفحوص' || t === 'مفحوصة' || t === 'ناجح' || t === 'اجتاز') return { level: 'green', label: t };

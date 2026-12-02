@@ -38,7 +38,7 @@ function computeDashboardState(fleet) {
     return null;
   };
   const countRenInsp = tabCount('renewals');
-  const renInsp = countRenInsp !== null ? countRenInsp : cars.filter(c => (typeof inspectionDisplayStatus === 'function' ? inspectionDisplayStatus(c.inspectionStatus).level !== 'green' : c.inspectionStatus !== 'تم الفحص')).length;
+  const renInsp = countRenInsp !== null ? countRenInsp : cars.filter(c => (typeof inspectionDisplayStatus === 'function' ? inspectionDisplayStatus(c).level !== 'green' : (c.licenseExpiry ? new Date(c.licenseExpiry) <= new Date(Date.now() + 90 * 86400000) : false))).length;
 
   const countRenLic = tabCount('license-renewals');
   const renLic = countRenLic !== null ? countRenLic : cars.filter(c => (typeof dateStatus === 'function' ? dateStatus(c.licenseExpiry).level === 'red' : false)).length;

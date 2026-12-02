@@ -64,7 +64,7 @@ function renderRenewals(content, mode='inspection'){
   const needInsp=typeof fleetForTab==='function'?fleetForTab('renewals', fleet).filter(car=>!pendingIds.has(String(car.id))).length:getUninspectedCars().filter(car=>!pendingIds.has(String(car.id))).length;
   const needLic=typeof fleetForTab==='function'?fleetForTab('license-renewals', fleet).length:fleet.filter(c=>dateStatus(c.licenseExpiry).level==='red').length;
   const needInsurance=typeof fleetForTab==='function'?fleetForTab('insurance-renewals', fleet).length:fleet.filter(c=>textTag(c.insuranceStatus).level==='red').length;
-  const goodInsp=fleet.filter(car=>inspectionDisplayStatus(car.inspectionStatus).level==='green').length;
+  const goodInsp=fleet.filter(car=>inspectionDisplayStatus(car).level==='green').length;
   const goodLic=fleet.length-needLic;
   content.innerHTML = `
     <div class="fleet-summary-strip module-summary-strip" aria-label="ملخص ${licenseMode?'الرخص':'الفحص'}">
@@ -258,7 +258,7 @@ function renderRenewals(content, mode='inspection'){
         if(_insSt !== 'red' && _expSt !== 'red') return false;
       }
       if(!licenseMode && !insuranceMode && !activeRQ && !val('ren-insp-status')){
-        const _insLevel = inspectionDisplayStatus(c.inspectionStatus).level;
+        const _insLevel = inspectionDisplayStatus(c).level;
         if(_insLevel === 'green' || _insLevel === 'grey') return false;
       }
       if(q){
@@ -278,7 +278,7 @@ function renderRenewals(content, mode='inspection'){
       if(val('ren-car-status') && !carStatusMatch(c.carStatus,val('ren-car-status'))) return false;
       /* فلتر انتهاء البطاقة خلال شهر محدد (yyyy-mm) */
       if(val('ren-card-exp-month') && String(c.cardExpiry||'').slice(0,7)!==val('ren-card-exp-month')) return false;
-      if(val('ren-insp-status') && inspectionDisplayStatus(c.inspectionStatus).level!==val('ren-insp-status')) return false;
+      if(val('ren-insp-status') && inspectionDisplayStatus(c).level!==val('ren-insp-status')) return false;
       if(val('ren-insurance-status') && textTag(c.insuranceStatus).level!==val('ren-insurance-status')) return false;
       if(val('ren-lic-condition') && dateStatus(c.licenseExpiry).level!==val('ren-lic-condition')) return false;
       if(val('ren-lic-status')){
@@ -289,7 +289,7 @@ function renderRenewals(content, mode='inspection'){
         else if(want==='نشط' && (raw.includes('ملغ')||raw.includes('موقوف')||raw.includes('منته'))) return false;
       }
       if(activeRQ){
-        const insp=inspectionDisplayStatus(c.inspectionStatus).level;
+        const insp=inspectionDisplayStatus(c).level;
         const lic=dateStatus(c.licenseExpiry).level;
         const st=norm(c.carStatus);
         if(activeRQ==='insp_bad' && insp==='green') return false;
@@ -311,8 +311,8 @@ function renderRenewals(content, mode='inspection'){
         const rankIns={red:0,amber:1,grey:2,green:3};
         return rankIns[textTag(a.insuranceStatus).level]-rankIns[textTag(b.insuranceStatus).level];
       }
-      const av=Math.min(rank[inspectionDisplayStatus(a.inspectionStatus).level], rank[dateStatus(a.licenseExpiry).level]);
-      const bv=Math.min(rank[inspectionDisplayStatus(b.inspectionStatus).level], rank[dateStatus(b.licenseExpiry).level]);
+      const av=Math.min(rank[inspectionDisplayStatus(a).level], rank[dateStatus(a.licenseExpiry).level]);
+      const bv=Math.min(rank[inspectionDisplayStatus(b).level], rank[dateStatus(b.licenseExpiry).level]);
       return av-bv;
     });
   }
@@ -326,7 +326,7 @@ function renderRenewals(content, mode='inspection'){
         .concat(REN_DATA_LABELS,['انتهاء الرخصة','حالة الرخصة','حالة الفحص','الفرع','حالة السيارة','ملاحظات']),
       rows:getRows().map(c=>[c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.odometer||'—',c.color||'—',c.city||'—']
         .concat(REN_DATA_FIELDS.map(d=>c[d.field]||'—'))
-        .concat([c.licenseExpiry||'—',dateStatus(c.licenseExpiry).label,inspectionDisplayStatus(c.inspectionStatus).label,c.branch||'—',c.carStatus||'—',c.notes||'—']))};
+        .concat([c.licenseExpiry||'—',dateStatus(c.licenseExpiry).label,inspectionDisplayStatus(c).label,c.branch||'—',c.carStatus||'—',c.notes||'—']))};
   };
 
   /* تحديد جماعي + حذف (إداريون فقط) */
@@ -406,7 +406,7 @@ function renderRenewals(content, mode='inspection'){
     (function(){
       const scrollEl = tbody.closest('.table-scroll') || tbody.parentElement;
       function renderRenRow(c){
-        const insp=inspectionDisplayStatus(c.inspectionStatus);
+        const insp=inspectionDisplayStatus(c);
         const lic=(typeof licenseDisplayStatus==='function'?licenseDisplayStatus(c.licenseExpiry):dateStatus(c.licenseExpiry));
         const ins=textTag(c.insuranceStatus);
         const carTag=textTag(c.carStatus);
@@ -643,7 +643,7 @@ const noteEditable=noteMode&&(typeof window.YahmaPerms==='object'?window.YahmaPe
     ]:[
       c.plate||'',c.brand||'',c.type||'',c.model||'',c.branch||'',c.owner||'',c.carStatus||'',
       c.licenseExpiry||'',(typeof dateStatus==='function'?dateStatus(c.licenseExpiry).label:(c.licenseStatus||'')),
-      (typeof inspectionDisplayStatus==='function'?inspectionDisplayStatus(c.inspectionStatus).label:(c.inspectionStatus||''))
+      (typeof inspectionDisplayStatus==='function'?inspectionDisplayStatus(c).label:(c.inspectionStatus||''))
     ]);
     window._yahmaGetFilteredCars = getRows;
     if(fmt==='pdf'){

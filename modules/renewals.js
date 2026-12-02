@@ -3,8 +3,8 @@
 
   function getUninspectedCars(fleet, inspectionDisplayStatus) {
     const order = { red: 0, amber: 1, grey: 2, green: 3 };
-    return fleet.filter(car => inspectionDisplayStatus(car.inspectionStatus).level !== 'green')
-      .sort((a, b) => order[inspectionDisplayStatus(a.inspectionStatus).level] - order[inspectionDisplayStatus(b.inspectionStatus).level]);
+    return fleet.filter(car => inspectionDisplayStatus(car).level !== 'green')
+      .sort((a, b) => order[inspectionDisplayStatus(a).level] - order[inspectionDisplayStatus(b).level]);
   }
 
   function buildInspectionWhatsAppMessage(cars, inspectionDisplayStatus) {
@@ -19,7 +19,7 @@
       lines.push('✅ لا توجد سيارات تحتاج فحص حاليًا.');
     } else {
       list.forEach((car, index) => {
-        const status = inspectionDisplayStatus(car.inspectionStatus);
+        const status = inspectionDisplayStatus(car);
         lines.push((index + 1) + ') ' + (car.plate || '—'));
         lines.push('   الفحص: ' + status.label + ' | الفرع: ' + (car.branch || '—'));
         if (car.owner && car.owner !== '—') lines.push('   المالك: ' + car.owner);
@@ -36,7 +36,7 @@
       car.branch || '—',
       car.owner || '—',
       car.carStatus || '—',
-      context.inspectionDisplayStatus(car.inspectionStatus).label,
+      context.inspectionDisplayStatus(car).label,
       context.licenseDisplayStatus(car.licenseExpiry).label,
       context.formatDate(car.licenseExpiry)
     ]);
