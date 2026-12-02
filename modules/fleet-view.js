@@ -417,7 +417,13 @@
      مش حالة carStatus — دي مرحلة في دورة
      الفحص ← تحت الدفع ← تم الدفع ← تم التجديد، ومصدرها YahmaPayments.
      بنقرأها في كل رسم عشان أي تغيير من تبويب تاني ينعكس فوراً. */
+  let _stageCache={at:0,map:null};
   function getPaymentStages(){
+    /* أداء: كان الرسم الواحد بينادي الدالة ٣ مرات، وكل مرة بترجّع
+       مخزّن الدفع ٥ مرات (localByStatus + renewedList + pendingList).
+       كاش 400ms كافي وبيخلي أي حركة من تاب تاني تظهر فوراً. */
+    const now=Date.now();
+    if(_stageCache.map && (now-_stageCache.at)<400) return _stageCache.map;
     const stages=new Map();
     const put=(list,label)=>{
       if(!Array.isArray(list)) return;
@@ -437,6 +443,7 @@
         if(typeof loadInspectionPayments==='function') put(loadInspectionPayments(),'تحت الدفع');
       }
     }catch(_){}
+    _stageCache={at:now,map:stages};
     return stages;
   }
   function stageOf(c,stages){ return (stages && stages.get(String(c.id))) || ''; }
@@ -582,20 +589,12 @@
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'نتائج الفلترة');
     XLSX.writeFile(wb,`سيارات-الأسطول-المفلترة-${todayStr()}.xlsx`);
   }
-  /* السيارات اللي عليها وسم «🕐 قيد الدفع» في الجدول — نفس المصدر بالظبط،
-     عشان الفلتر يعرض بالظبط نفس السيارات اللي متوسومة بالوسم ده.
+  /* السيارات اللي عليها وسم «🕐 قيد الدفع» في الجدول — نفس مصدر خريطة
+     المراحل بالظبط، فمفيش قراءة إضافية من المخزّن في كل رسم.
      function declaration (مش const) عشان نقدر نستخدمها في مفتاح الكاش
      اللي بيتحسب قبل تعريف الثوابت. */
   function getInPaymentIds() {
-    try {
-      if (typeof window !== 'undefined' && window.YahmaPayments && typeof window.YahmaPayments.localAll === 'function') {
-        return new Set(window.YahmaPayments.localAll().map(p => String(p.carId)));
-      }
-      if (typeof loadInspectionPayments === 'function') {
-        return new Set(loadInspectionPayments().map(p => String(p.carId)));
-      }
-    } catch (_) {}
-    return new Set();
+    return new Set(getPaymentStages().keys());
   }
   function draw(){
     const inPaymentIds = getInPaymentIds();
@@ -719,7 +718,7 @@
             rowHeight: 52,
             overscan: 12,
             threshold: 35,
-            colCount: 16,
+            colCount: 17,
             renderRow: function(c){ return renderFleetRow(c); },
             afterRender: function(tbody){ bindFleetRows(tbody); },
             emptyHtml: '<tr><td colspan="17"><div class="empty">لا توجد نتائج مطابقة للفلاتر الحالية</div></td></tr>'

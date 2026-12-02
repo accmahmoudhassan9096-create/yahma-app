@@ -3,8 +3,11 @@
 
   function getUninspectedCars(fleet, inspectionDisplayStatus) {
     const order = { red: 0, amber: 1, grey: 2, green: 3 };
-    return fleet.filter(car => inspectionDisplayStatus(car).level !== 'green')
-      .sort((a, b) => order[inspectionDisplayStatus(a).level] - order[inspectionDisplayStatus(b).level]);
+    /* رتبة واحدة لكل سيارة بدل حساب الحالة في المقارِن (أداء). */
+    return (fleet || []).filter(car => inspectionDisplayStatus(car).level !== 'green')
+      .map(car => ({ car: car, r: order[inspectionDisplayStatus(car).level] }))
+      .sort((a, b) => a.r - b.r)
+      .map(x => x.car);
   }
 
   function buildInspectionWhatsAppMessage(cars, inspectionDisplayStatus) {

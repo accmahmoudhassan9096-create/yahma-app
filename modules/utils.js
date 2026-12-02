@@ -103,17 +103,16 @@
      فحصها قبل ما تدخل الدورة — فبتحسب «تم الفحص» في كل مكان، مش في
      تبويب الأسطول بس. المصدر هو YahmaPayments.localAll زي الوسم
      «🕐 قيد الدفع» بالظبط، مع كاش خفيف يتجدد لما البيانات تتغير. */
-  var _payStageCache = { sig: null, ids: null };
+  /* ⚠️ أداء: الدالة دي بتتندى آلاف المرات في كل رسم (لكل سيارة).
+     كان الكاش بيحسب توقيعه بقراءة 3 مفاتيح localStorage في كل نداء
+     → 12,000 قراءة لـ 4,000 سيارة، وده اللي كان بيبطّي التنقل.
+     دلوقتي بنقرأ مصدر الدفع مرة كل 400ms بس، والباقي من الكاش. */
+  var _payStageCache = { at: 0, ids: null };
   function paymentStageIds() {
+    var now = Date.now();
+    if (_payStageCache.ids && (now - _payStageCache.at) < 400) return _payStageCache.ids;
+    var ids = new Set();
     try {
-      var store = global.localStorage;
-      var sig = (store ? [
-        store.getItem('yahma-payment-pending-v1'),
-        store.getItem('yahma-payment-paid-v1'),
-        store.getItem('yahma-inspection-payments-v1')
-      ].join('\u001f') : '') + '\u001f' + Math.floor(Date.now() / 1000);
-      if (_payStageCache.ids && sig === _payStageCache.sig) return _payStageCache.ids;
-      var ids = new Set();
       var P = global.YahmaPayments;
       if (P && typeof P.localAll === 'function') {
         P.localAll().forEach(function (p) { if (p) ids.add(String(p.carId)); });
@@ -123,9 +122,9 @@
           try { global[name]().forEach(function (p) { if (p) ids.add(String(p.carId)); }); } catch (_) {}
         });
       }
-      _payStageCache = { sig: sig, ids: ids };
-      return ids;
-    } catch (_) { return new Set(); }
+    } catch (_) {}
+    _payStageCache = { at: now, ids: ids };
+    return ids;
   }
   function carInPaymentStage(car) {
     return !!(car && car.id && paymentStageIds().has(String(car.id)));

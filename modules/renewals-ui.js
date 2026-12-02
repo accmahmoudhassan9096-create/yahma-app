@@ -235,7 +235,7 @@ function renderRenewals(content, mode='inspection'){
     const q=val('ren-search').toLowerCase();
     const isSearching = Boolean(q);
     const showInPayment = activeRQ === 'in_payment';
-    return fleet.filter(c=>{
+    const filtered = fleet.filter(c=>{
       // تبويبات الفحص والرخص والتأمين تعرض كل السيارات (الأسوأ أولًا حسب الفرز) — الفلاتر السريعة تضيّق عند الحاجة
       if(!licenseMode&&!insuranceMode){
         if(showInPayment){
@@ -306,15 +306,19 @@ function renderRenewals(content, mode='inspection'){
         if(activeRQ==='insurance_bad' && textTag(c.insuranceStatus).level==='green') return false;
       }
       return true;
-    }).sort((a,b)=>{
-      if(insuranceMode){
-        const rankIns={red:0,amber:1,grey:2,green:3};
-        return rankIns[textTag(a.insuranceStatus).level]-rankIns[textTag(b.insuranceStatus).level];
-      }
-      const av=Math.min(rank[inspectionDisplayStatus(a).level], rank[dateStatus(a.licenseExpiry).level]);
-      const bv=Math.min(rank[inspectionDisplayStatus(b).level], rank[dateStatus(b.licenseExpiry).level]);
-      return av-bv;
     });
+    /* ⚠️ أداء: كان الترتيب بيحسب الحالة جوّه المقارِن — يعني ~12 عملية
+       حساب لكل سيارة مع 4000 سيارة (48,000 نداء). دلوقتي بنحسب
+       الرتبة مرة واحدة لكل سيارة قبل الترتيب. */
+    const rankIns={red:0,amber:1,grey:2,green:3};
+    const scored=filtered.map(function(c){ return {c:c, r:scoreOf(c)}; });
+    scored.sort(function(a,b){ return a.r-b.r; });
+    return scored.map(function(x){ return x.c; });
+
+    function scoreOf(c){
+      if(insuranceMode) return rankIns[textTag(c.insuranceStatus).level];
+      return Math.min(rank[inspectionDisplayStatus(c).level], rank[dateStatus(c.licenseExpiry).level]);
+    }
   }
   window._yahmaCurrentPdfData=()=>{
     if(insuranceMode) return {title:'التأمين المفلتر',subtitle:'عدد السيارات: '+getRows().length,headers:['رقم اللوحة','الماركة','النوع','الموديل','كم الحالي','اللون','المدينة','حالة التأمين','انتهاء التأمين','شركة التأمين','المالك','الفرع','حالة السيارة'],rows:getRows().map(c=>[c.plate||'—',c.brand||'—',c.type||'—',c.model||'—',c.odometer||'—',c.color||'—',c.city||'—',textTag(c.insuranceStatus).label,c.insuranceExpiry||'—',c.insuranceCompany||'—',c.owner||'—',c.branch||'—',c.carStatus||'—'])};

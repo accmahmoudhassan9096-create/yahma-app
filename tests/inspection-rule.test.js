@@ -84,6 +84,27 @@ test('سيارة في أي مرحلة دفع = تم الفحص حتى لو رخ�
     'سيارة مش في الدفع لسه بتتبع قاعدة الرخصة');
 });
 
+test('أداء: تقييم آلاف السيارات ما بيقرأش التخزين لكل سيارة', () => {
+  /* كان الكود بيحسب توقيع الكاش بـ 3 getItem في كل نداء → 12,000
+     قراءة لـ 4,000 سيارة، وده اللي كان بيبطّي التنقل بين التبويبات. */
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  let reads = 0;
+  const sandbox = { console, Date, Math, JSON, Intl, Promise, Set, setTimeout, clearTimeout };
+  sandbox.window = sandbox;
+  sandbox.localStorage = { getItem: () => { reads++; return null; }, setItem: () => {}, removeItem: () => {} };
+  sandbox.YahmaPayments = {
+    localAll: () => { sandbox.localStorage.getItem('yahma-payment-paid-v1'); return []; }
+  };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'modules', 'utils.js'), 'utf8'), vm.createContext(sandbox));
+
+  for (let i = 0; i < 4000; i++) {
+    sandbox.YahmaUtils.inspectionDisplayStatus({ id: 'c' + i, licenseExpiry: '2028-01-01' });
+  }
+  assert.ok(reads < 50, 'قراءات التخزين كانت ' + reads + ' — الكاش لازم يمنع القراءة لكل سيارة');
+});
+
 test('النص الخام لسه شغال زي ما كان (توافق مع الحقول القديمة)', () => {
   assert.strictEqual(utils.inspectionDisplayStatus('تم الفحص').level, 'green');
   assert.strictEqual(utils.inspectionDisplayStatus('لم يفحص').level, 'red');
