@@ -447,5 +447,13 @@
     "confirm",
     "list",
     "unconfirm"
+  ],
+  "YahmaProactiveAlerts": [
+    "build",
+    "due",
+    "mark",
+    "openPanel",
+    "runOnce",
+    "text"
   ]
 }

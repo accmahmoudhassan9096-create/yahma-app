@@ -382,6 +382,14 @@ function activateAuthenticatedSession(user){
         try{ if(typeof migrateCarBrands==='function') await migrateCarBrands(); }catch(_){yahmaErr(_,'auth-boot.js:168');}
         try{ if(typeof migrateInspectionStatus==='function') await migrateInspectionStatus(); }catch(_){yahmaErr(_,'auth-boot.js:169');}
         try{ if(typeof migrateHijriDatesToGregorian==='function') await migrateHijriDatesToGregorian(); }catch(_){yahmaErr(_,'auth-boot.js:hijri');}
+        /* 🔔 تنبيهات قبل الموعد: بعد ما البيانات اتحمّلت والقفل مفتوح.
+           التكرار ممنوع جوّه الوحدة (معرّف لكل سيارة + نوع + نطاق). */
+        try{
+          if(window.YahmaProactiveAlerts && typeof window.YahmaProactiveAlerts.runOnce==='function'
+             && typeof fleet!=='undefined' && Array.isArray(fleet)){
+            window.YahmaProactiveAlerts.runOnce(fleet);
+          }
+        }catch(_){yahmaErr(_,'auth-boot.js:proactive-alerts');}
         if(typeof render==='function') render();
         /* ⭐ شبكة أمان: لو الأسطول فضل فاضي بعد أول تحميل (طلب ضاع أو
            الجلسة كانت لسه بتجهز) بنعيد تحميل واحد إجباري بعد لحظة،

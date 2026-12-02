@@ -2,7 +2,7 @@
  * لا يلمس أي طلب لـ Supabase أبدًا — الدخول والبيانات الحية لازم تدايمًا
  * تعدي عبر الشبكة، مش من الكاش.
  */
-const CACHE_NAME = 'yahma-shell-v455';
+const CACHE_NAME = 'yahma-shell-v456';
 const LOCAL_APP_SHELL = [
   './',
   './index.html',
@@ -51,6 +51,7 @@ const LOCAL_APP_SHELL = [
   './modules/offline-queue.js',
   './modules/audit-theme.js',
   './modules/notifications.js',
+  './modules/proactive-alerts.js',
   './modules/preparation-live.js',
   './modules/vehicle-360.js',
   './modules/ops-intel-core.js',
