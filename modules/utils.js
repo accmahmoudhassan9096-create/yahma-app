@@ -99,17 +99,51 @@
     return { level: status.level, label: labels[status.level] };
   }
 
+  /* ⭐ سيارة في دورة الدفع (تحت الدفع / تم الدفع / تم التجديد) اعتُمد
+     فحصها قبل ما تدخل الدورة — فبتحسب «تم الفحص» في كل مكان، مش في
+     تبويب الأسطول بس. المصدر هو YahmaPayments.localAll زي الوسم
+     «🕐 قيد الدفع» بالظبط، مع كاش خفيف يتجدد لما البيانات تتغير. */
+  var _payStageCache = { sig: null, ids: null };
+  function paymentStageIds() {
+    try {
+      var store = global.localStorage;
+      var sig = (store ? [
+        store.getItem('yahma-payment-pending-v1'),
+        store.getItem('yahma-payment-paid-v1'),
+        store.getItem('yahma-inspection-payments-v1')
+      ].join('\u001f') : '') + '\u001f' + Math.floor(Date.now() / 1000);
+      if (_payStageCache.ids && sig === _payStageCache.sig) return _payStageCache.ids;
+      var ids = new Set();
+      var P = global.YahmaPayments;
+      if (P && typeof P.localAll === 'function') {
+        P.localAll().forEach(function (p) { if (p) ids.add(String(p.carId)); });
+      } else {
+        ['loadInspectionPayments', 'loadPaidInspections', 'loadRenewedInspections'].forEach(function (name) {
+          if (typeof global[name] !== 'function') return;
+          try { global[name]().forEach(function (p) { if (p) ids.add(String(p.carId)); }); } catch (_) {}
+        });
+      }
+      _payStageCache = { sig: sig, ids: ids };
+      return ids;
+    } catch (_) { return new Set(); }
+  }
+  function carInPaymentStage(car) {
+    return !!(car && car.id && paymentStageIds().has(String(car.id)));
+  }
+
   /* ⭐ القاعدة المعتمدة للفحص — بتُحسب من تاريخ نهاية الرخصة، مش من حقل
      inspectionStatus المخزّن:
        • الرخصة انتهت (قبل النهاردة)            → السيارة تحتاج فحص
        • الرخصة خلال 3 شهور من النهاردة          → السيارة تحتاج فحص
        • الرخصة أبعد من 3 شهور (أو غير منتهية)   → الفحص ساري
+       • سيارة في أي مرحلة دفع                   → تم الفحص (استثناء مقصود)
      والحسبة بتتعمل في كل استدعاء على التاريخ الحالي، فبكرا وبعده
      السيارة بتنتقل تلقائياً من «ساري» لـ «تحتاج فحص» لما تدخل النطاق. */
   function carInspectionStatus(car) {
     if (!car || typeof car !== 'object' || !car.licenseExpiry) {
-      return { level: 'grey', label: 'غير محدد' };
+      return carInPaymentStage(car) ? { level: 'green', label: 'تم الفحص' } : { level: 'grey', label: 'غير محدد' };
     }
+    if (carInPaymentStage(car)) return { level: 'green', label: 'تم الفحص' };
     if (!expiresWithinMonths(car.licenseExpiry, 3)) {
       return { level: 'green', label: 'ساري' };
     }

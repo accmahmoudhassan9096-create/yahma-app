@@ -50,6 +50,40 @@ test('التصنيف بيتحسب من التاريخ في كل استدعاء �
      هتنتقل تلقائياً من green لـ amber لما رخصتها تدخل نطاق 3 شهور. */
 });
 
+test('سيارة في أي مرحلة دفع = تم الفحص حتى لو رخصتها خلال 3 شهور', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const sandbox = { console, Date, Math, JSON, Intl, Promise, Set, setTimeout, clearTimeout };
+  sandbox.window = sandbox;
+  sandbox.localStorage = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {}
+  };
+  sandbox.YahmaPayments = {
+    localAll: () => [
+      { carId: 'c-under', status: 'pending' },
+      { carId: 'c-paid', status: 'paid' },
+      { carId: 'c-renew', status: 'paid', note: 'license-renewed|2026-01-01' }
+    ]
+  };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'modules', 'utils.js'), 'utf8'), ctx);
+
+  const near = { id: 'c-under', licenseExpiry: dateAfterMonths(1), inspectionStatus: 'لم يفحص' };
+  const paid = { id: 'c-paid', licenseExpiry: dateDays(-20), inspectionStatus: 'لم يفحص' };
+  const renew = { id: 'c-renew', licenseExpiry: dateAfterMonths(2), inspectionStatus: 'منتهي' };
+  const normal = { id: 'c-normal', licenseExpiry: dateAfterMonths(1), inspectionStatus: 'لم يفحص' };
+
+  [near, paid, renew].forEach(function (car) {
+    assert.strictEqual(sandbox.YahmaUtils.inspectionDisplayStatus(car).label, 'تم الفحص');
+    assert.strictEqual(sandbox.YahmaUtils.inspectionDisplayStatus(car).level, 'green');
+  });
+  assert.strictEqual(sandbox.YahmaUtils.inspectionDisplayStatus(normal).label, 'تحتاج فحص',
+    'سيارة مش في الدفع لسه بتتبع قاعدة الرخصة');
+});
+
 test('النص الخام لسه شغال زي ما كان (توافق مع الحقول القديمة)', () => {
   assert.strictEqual(utils.inspectionDisplayStatus('تم الفحص').level, 'green');
   assert.strictEqual(utils.inspectionDisplayStatus('لم يفحص').level, 'red');
