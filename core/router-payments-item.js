@@ -103,6 +103,50 @@ function modelTd(car) { return '<td class="pay-cell">' + escapeHtml((car && car.
 function modelExportHeader() { return 'الموديل'; }
 function modelExportValue(car) { return (car && car.model) || '—'; }
 
+/* ===== أعمدة إضافية في تبويبات الدفع (تحت الدفع / تم الدفع / تم التجديد) =====
+   الماركة + النوع + حالة السيارة + المدة.
+   «المدة» = من وقت الفحص (تاريخ الطلب) حتى الآن — فبتزيد كل يوم لوحدها.
+   مجموعة واحدة بتستخدمها الترويسة والصفوف والتصدير في التلات تبويبات،
+   فمافيش احتمال إن جدول يطلع عمود والتصدير ينساه. */
+function payExtraThs() {
+  return '<th>الماركة</th><th>النوع</th><th>حالة السيارة</th>'
+    + '<th title="من وقت الفحص (تاريخ الطلب) حتى الآن">المدة</th>';
+}
+function fmtPayDuration(ms) {
+  var mins = Math.floor(Math.max(0, ms) / 60000);
+  if (mins < 60) return mins + ' دقيقة';
+  var hours = Math.floor(mins / 60);
+  if (hours < 24) return hours + ' ساعة';
+  var days = Math.floor(hours / 24);
+  if (days < 60) return days + ' يوم';
+  return Math.floor(days / 30) + ' شهر';
+}
+function payDurationText(item) {
+  var start = item && (item.requestedAt || item.createdAt || item.created_at);
+  if (!start) return '—';
+  var t = new Date(start).getTime();
+  if (isNaN(t)) return '—';
+  return fmtPayDuration(Date.now() - t);
+}
+function payExtraTds(item, car) {
+  car = car || {};
+  var st = (typeof textTag === 'function')
+    ? textTag(car.carStatus)
+    : { level: 'grey', label: car.carStatus || 'غير محدد' };
+  return '<td class="pay-cell">' + escapeHtml(car.brand || '—') + '</td>'
+    + '<td class="pay-cell">' + escapeHtml(car.type || '—') + '</td>'
+    + '<td class="pay-cell"><span class="tag ' + st.level + '">' + escapeHtml(st.label) + '</span></td>'
+    + '<td class="pay-cell">' + escapeHtml(payDurationText(item)) + '</td>';
+}
+function payExtraExportHeaders() { return ['الماركة', 'النوع', 'حالة السيارة', 'المدة']; }
+function payExtraExportValues(item, car) {
+  car = car || {};
+  var st = (typeof textTag === 'function')
+    ? textTag(car.carStatus)
+    : { label: car.carStatus || 'غير محدد' };
+  return [car.brand || '—', car.type || '—', st.label, payDurationText(item)];
+}
+
 function payNoteCell(car) {
   if (!car) return '<td>—</td>';
   const tab = (typeof window.yahmaGetTab === 'function') ? window.yahmaGetTab() : '';

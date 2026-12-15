@@ -386,6 +386,37 @@ test('خلايا العرض متنسّقة (خط، محاذاة، التفاف)'
   assert.ok(!/\.pay-cell\.saving/.test(light), 'لسه في حالة saving بتاع input');
 });
 
+/* ===== أعمدة تبويبات الدفع الإضافية =====
+   الماركة + النوع + حالة السيارة + المدة لازم يكونوا في التلات تبويبات
+   في الجدول **والتصدير** مع بعض — لو واحد منهم نسي واحد، المستخدم
+   بيشوف عمود في الشاشة وناقص في الملف. */
+
+test('التلات تبويبات فيها الماركة والنوع وحالة السيارة والمدة (جدول + تصدير)', () => {
+  const router = PAYCODE();
+  /* count مرة لكل تبويب — التعريف نفسه مكتوب بمسافة بعد الفاصلة
+     (item, car) فمش بيتحسب. */
+  const count = (needle) => router.split(needle).length - 1;
+  assert.strictEqual(count('${payExtraThs()}'), 3, 'ترويسة الأعمدة مش في التلات تبويبات');
+  assert.strictEqual(count('${payExtraTds(item,car)}'), 3, 'خلايا الأعمدة مش في التلات تبويبات');
+  /* بفاصلة بعدها عشان ما نعدّش سطر التعريف نفسه */
+  assert.strictEqual(count('payExtraExportHeaders(),'), 3, 'تصدير الترويسة مش في التلات');
+  assert.strictEqual(count('payExtraExportValues(item,car)'), 3, 'تصدير القيم مش في التلات');
+});
+
+test('عمود المدة بيتحسب من تاريخ الطلب وبيزيد مع الوقت', () => {
+  const router = PAYCODE();
+  const m = /function payDurationText\(item\) \{([\s\S]*?)\n\}/.exec(router);
+  assert.ok(m, 'مالقتش payDurationText');
+  assert.ok(/item\.requestedAt/.test(m[1]), 'المدة مش محسوبة من تاريخ الطلب/الفحص');
+  assert.ok(/Date\.now\(\)/.test(m[1]), 'المدة مش بتتحسب للآن — فهتتجمد');
+  const f = /function fmtPayDuration\(ms\) \{([\s\S]*?)\n\}/.exec(router);
+  assert.ok(f, 'مالقتش fmtPayDuration');
+  const fmt = new Function('ms', f[1]);
+  assert.strictEqual(fmt(30 * 60000), '30 دقيقة');
+  assert.strictEqual(fmt(5 * 3600000), '5 ساعة');
+  assert.strictEqual(fmt(3 * 86400000), '3 يوم');
+});
+
 /* ===== الحارس على القاعدة ===== */
 
 test('الحارس بيقفل العمودين على «مشاهدة»', () => {
