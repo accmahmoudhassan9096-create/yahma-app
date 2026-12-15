@@ -146,7 +146,7 @@ function scopeFleetToUser(list){
 /* قفل فلاتر الفروع على فرع المستخدم + شارة الفرع — تُستدعى في نهاية render() */
 function applyBranchScopeUI(){
   const b=userBranchScope();
-  document.querySelectorAll('#ff-branch,#rd-branch,#ren-branch,#fu-branch').forEach(sel=>{
+  document.querySelectorAll('#ff-branch,#rd-branch,#ren-branch,#fu-branch,#pay-branch-payments,#pay-branch-paid,#pay-branch-renewed').forEach(sel=>{
     if(!b){ sel.disabled=false; sel.removeAttribute('data-locked'); sel.removeAttribute('title'); return; }
     let opt=Array.from(sel.options).find(o=>o.value===b);
     if(!opt){ opt=document.createElement('option'); opt.value=b; opt.textContent=b; sel.appendChild(opt); }

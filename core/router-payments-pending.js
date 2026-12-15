@@ -11,7 +11,7 @@ function renderInspectionPayments(content){
   document.getElementById('topbar-sub').textContent='طلبات دفع تجديد فحص السيارات';
   const pending=loadInspectionPayments();
   const byId=new Map(fleet.map(car=>[String(car.id),car]));
-  const rawRows=pending.map(item=>({item,car:byId.get(String(item.carId))})).filter(row=>row.car);
+  const rawRows=pending.map(item=>({item,car:byId.get(String(item.carId))})).filter(row=>row.car && payInUserBranch(row.item,row.car));
   const rows=deduplicatePaymentRows(rawRows);
   PAY_ROW_INDEX.payments=Object.create(null);
   rows.forEach(function(r){ PAY_ROW_INDEX.payments[String(r.item.id)]=r; });

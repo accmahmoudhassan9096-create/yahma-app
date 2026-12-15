@@ -138,6 +138,17 @@ function payExtraTds(item, car) {
     + '<td class="pay-cell"><span class="tag ' + st.level + '">' + escapeHtml(st.label) + '</span></td>'
     + '<td class="pay-cell">' + escapeHtml(payDurationText(item)) + '</td>';
 }
+/* نطاق الفرع في تبويبات الدفع: المستخدم المرتبط بفرع (profiles.branch_name)
+   مايشوفش طلبات فرع تاني. المدير أو اللي مش مربوط بفرع بيرجع null = كل الفروع.
+   دفاع إضافي: حتى لو قائمة الأسطول في الذاكرة فيها بيانات فرع تاني
+   (جلسة قديمة على نفس الجهاز)، الصفوف بتتفلتر هنا تاني. */
+function payInUserBranch(item, car) {
+  var scope = null;
+  try { scope = typeof userBranchScope === 'function' ? userBranchScope() : null; } catch (_) {}
+  if (!scope) return true;
+  var b = String((car && car.branch) || (item && item.branch) || '').trim();
+  return b === String(scope).trim();
+}
 function payExtraExportHeaders() { return ['الماركة', 'النوع', 'حالة السيارة', 'المدة']; }
 function payExtraExportValues(item, car) {
   car = car || {};

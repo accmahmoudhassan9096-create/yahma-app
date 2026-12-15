@@ -391,6 +391,14 @@ function activateAuthenticatedSession(user){
           }
         }catch(_){yahmaErr(_,'auth-boot.js:proactive-alerts');}
         if(typeof render==='function') render();
+        /* 🔴 تنبيه الفحص الأحمر: بعد الرسم، لسيارات نطاق المستخدم بس
+           (الأسطول متفلتر بالفرع قبل كده). مرة واحدة لكل جلسة. */
+        try{
+          if(window.YahmaProactiveAlerts && typeof window.YahmaProactiveAlerts.showInspectionAlert==='function'
+             && typeof fleet!=='undefined' && Array.isArray(fleet)){
+            window.YahmaProactiveAlerts.showInspectionAlert(fleet);
+          }
+        }catch(_){yahmaErr(_,'auth-boot.js:inspection-alert');}
         /* ⭐ شبكة أمان: لو الأسطول فضل فاضي بعد أول تحميل (طلب ضاع أو
            الجلسة كانت لسه بتجهز) بنعيد تحميل واحد إجباري بعد لحظة،
            بدل ما المستخدم يشوف «لم تظهر البيانات» ويعمل ريفرش بنفسه. */

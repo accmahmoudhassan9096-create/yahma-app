@@ -18,7 +18,7 @@ function renderPaidInspections(content){
     ? window.YahmaPayments.localByStatus('paid') : paid;
   const doneCount=allPaid.filter(function(p){ return String(p.note||'')===doneNote; }).length;
   const byId=new Map(fleet.map(car=>[String(car.id),car]));
-  const rawRows=paid.map(item=>({item,car:byId.get(String(item.carId))})).filter(row=>row.car);
+  const rawRows=paid.map(item=>({item,car:byId.get(String(item.carId))})).filter(row=>row.car && payInUserBranch(row.item,row.car));
   const rows=deduplicatePaymentRows(rawRows);
   PAY_ROW_INDEX.paid=Object.create(null);
   rows.forEach(function(r){ PAY_ROW_INDEX.paid[String(r.item.id)]=r; });

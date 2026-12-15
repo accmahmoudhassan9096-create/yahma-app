@@ -241,13 +241,68 @@
     return fresh;
   }
 
+  /* ===== تنبيه الفحص الأحمر عند الدخول =====
+     عدد السيارات اللي محتاجة فحص في نطاق المستخدم (الأسطول بيتفلتر
+     بالفرع قبل كده). inspectionDisplayStatus(car) بترجع أخضر لو
+     الرخصة سارية أو السيارة في مرحلة دفع. */
+  function needsInspectionCount(cars) {
+    return (Array.isArray(cars) ? cars : []).filter(function (c) {
+      try { return c && c.id && global.inspectionDisplayStatus(c).level !== 'green'; }
+      catch (_) { return false; }
+    }).length;
+  }
+
+  function showInspectionAlert(cars) {
+    var n = needsInspectionCount(cars);
+    if (!n || !global.document || !global.document.body) return n;
+    /* مرة واحدة لكل جلسة دخول — مش مع كل تنقل بين التبويبات */
+    var key = 'yahma-insp-alert-' + todayIso();
+    try {
+      if (global.sessionStorage && global.sessionStorage.getItem(key)) return n;
+      if (global.sessionStorage) global.sessionStorage.setItem(key, '1');
+    } catch (_) {}
+    if (global.document.getElementById('pa-insp-alert')) return n;
+    var overlay = global.document.createElement('div');
+    overlay.id = 'pa-insp-alert';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl';
+    overlay.innerHTML =
+      '<style>@keyframes paRedPulse{0%,100%{box-shadow:0 0 0 5px rgba(220,38,38,.16),0 0 14px 3px rgba(220,38,38,.5)}50%{box-shadow:0 0 0 9px rgba(220,38,38,.10),0 0 22px 7px rgba(220,38,38,.75)}}</style>' +
+      '<div style="width:min(540px,100%);background:#fff;border:2px solid #DC2626;border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(220,38,38,.28);text-align:right;font-family:inherit">' +
+        '<div style="display:flex;align-items:center;gap:11px;margin-bottom:12px">' +
+          '<span aria-hidden="true" style="width:14px;height:14px;border-radius:999px;background:#DC2626;display:inline-block;animation:paRedPulse 1.6s ease-in-out infinite"></span>' +
+          '<strong style="font-size:17px;color:#B91C1C">تنبيه فحص السيارات</strong>' +
+        '</div>' +
+        '<p style="margin:0 0 10px;font-size:15px;color:#111827">عندك <b style="color:#B91C1C;font-size:21px">' + n + '</b> سيارة محتاجة فحص.</p>' +
+        '<p style="margin:0 0 16px;font-size:13px;color:#7F1D1D;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:10px 12px;line-height:1.9">تأخير فحص السيارة يؤدي إلى إلغاء بطاقة التشغيل، وهي مسؤولية مشرف الفرع.</p>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-start;flex-wrap:wrap">' +
+          '<button type="button" id="pa-insp-go" class="btn btn-primary btn-small">الذهاب لتبويب الفحص</button>' +
+          '<button type="button" id="pa-insp-close" class="btn btn-ghost btn-small">إغلاق</button>' +
+        '</div>' +
+      '</div>';
+    global.document.body.appendChild(overlay);
+    global.document.getElementById('pa-insp-close').addEventListener('click', function () { overlay.remove(); });
+    global.document.getElementById('pa-insp-go').addEventListener('click', function () {
+      overlay.remove();
+      try {
+        var nav = global.document.querySelector('.nav-item[data-tab="renewals"]');
+        if (nav) nav.click();
+        else if (typeof global.goTabFromRouter === 'function') global.goTabFromRouter('renewals');
+      } catch (_) {}
+    });
+    return n;
+  }
+
   var api = {
     build: build,
     due: due,
     mark: mark,
     text: text,
     runOnce: runOnce,
-    openPanel: openPanel
+    openPanel: openPanel,
+    needsInspectionCount: needsInspectionCount,
+    showInspectionAlert: showInspectionAlert
   };
   global.YahmaProactiveAlerts = api;
 })(typeof window !== 'undefined' ? window : this);

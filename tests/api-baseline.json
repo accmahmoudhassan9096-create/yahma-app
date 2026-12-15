@@ -452,8 +452,10 @@
     "build",
     "due",
     "mark",
+    "needsInspectionCount",
     "openPanel",
     "runOnce",
+    "showInspectionAlert",
     "text"
   ]
 }

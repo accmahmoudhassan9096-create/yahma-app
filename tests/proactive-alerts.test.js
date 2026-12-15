@@ -82,6 +82,19 @@ test('رسالة واتساب فيها اللوحة والنطاق وعدد ال
   assert.ok(msg.includes('العدد: *1*'));
 });
 
+test('عدّاد التنبيه الأحمر بيعد السيارات اللي محتاجة فحص بس', () => {
+  const { api } = load();
+  assert.strictEqual(api.needsInspectionCount([
+    { id: '1' },
+    { id: '2', noInspection: true },
+    { id: '3', noInspection: true }
+  ]), 2);
+  assert.strictEqual(api.needsInspectionCount([]), 0);
+  /* من غير DOM مايرميش ويرجع العدد */
+  assert.strictEqual(api.showInspectionAlert([{ id: '1', noInspection: true }]), 1);
+  assert.strictEqual(api.showInspectionAlert([{ id: '2' }]), 0);
+});
+
 test('الفحص المطلوب بيظهر ملحوظ على تنبيه الرخصة', () => {
   const { api } = load();
   const alerts = api.build([{ id: '8', plate: '8888', licenseExpiry: dateDays(80), noInspection: true }]);

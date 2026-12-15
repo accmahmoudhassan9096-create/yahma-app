@@ -417,6 +417,23 @@ test('عمود المدة بيتحسب من تاريخ الطلب وبيزيد �
   assert.strictEqual(fmt(3 * 86400000), '3 يوم');
 });
 
+/* ===== نطاق الفرع في تبويبات الدفع ===== */
+
+test('تبويبات الدفع التلاتة مقيدة بفرع المستخدم', () => {
+  const router = PAYCODE();
+  assert.ok(/function payInUserBranch\(item, car\)/.test(router), 'مفيش فلتر الفرع');
+  assert.ok(/userBranchScope\(\)/.test(router), 'الفلتر مش بيقرا نطاق فرع المستخدم');
+  /* كل تبويب لازم يفلتر الصفوف قبل الرسم */
+  assert.strictEqual(router.split('payInUserBranch(row.item,row.car)').length - 1, 2,
+    'فلتر الفرع ناقص من «تحت الدفع» أو «تم الدفع»');
+  assert.strictEqual(router.split('payInUserBranch(r.item,r.car)').length - 1, 1,
+    'فلتر الفرع ناقص من «تم التجديد»');
+  /* وقوائم الفرع نفسها مقفولة على فرعه */
+  const store = read('core/branches-store.js');
+  assert.ok(store.includes('#pay-branch-payments,#pay-branch-paid,#pay-branch-renewed'),
+    'قوائم فرع تبويبات الدفع مش مقفولة على فرع المستخدم');
+});
+
 /* ===== الحارس على القاعدة ===== */
 
 test('الحارس بيقفل العمودين على «مشاهدة»', () => {

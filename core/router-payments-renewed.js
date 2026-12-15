@@ -14,7 +14,7 @@ function renderRenewedInspections(content){
   document.getElementById('topbar-sub').textContent='سيارات اكتملت دورة تجديد الفحص والرخصة';
   const list=loadRenewedInspections();
   const byId=new Map(fleet.map(car=>[String(car.id),car]));
-  const rawRows=list.map(item=>({item,car:byId.get(String(item.carId))})).filter(r=>r.car);
+  const rawRows=list.map(item=>({item,car:byId.get(String(item.carId))})).filter(r=>r.car && payInUserBranch(r.item,r.car));
   const rows=deduplicatePaymentRows(rawRows);
   PAY_ROW_INDEX.renewed=Object.create(null);
   rows.forEach(function(r){ PAY_ROW_INDEX.renewed[String(r.item.id)]=r; });
