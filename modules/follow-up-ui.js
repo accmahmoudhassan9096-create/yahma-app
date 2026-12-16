@@ -55,6 +55,7 @@ function renderFollowUp(content){
     </div>
     <div class="filter-panel">
       <div class="filter-panel-title"><div><strong>🔎 فلاتر الكارت والتأمين</strong><span>صفِّ النتائج حسب أي بند — ثم صدّر Excel أو PDF</span></div><button type="button" class="btn btn-ghost btn-small fleet-filter-toggle fu-filter-toggle" id="fu-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button></div>
+      ${filterSearchRow('fu-search','لوحة، مالك، فرع، رقم كارت، ملاحظة...')}
       <div class="filter-panel-body" id="fu-filter-body">
       <div class="quick-filters" id="fu-quick">
         <button type="button" class="quick-filter" data-fq="card_bad">🪪 كارت يحتاج متابعة</button>
@@ -66,7 +67,6 @@ function renderFollowUp(content){
         <button type="button" class="quick-filter" data-fq="out">⛔ خارج الخدمة</button>
       </div>
       <div class="fleet-filter-grid">
-        <label>بحث<input id="fu-search" placeholder="لوحة، مالك، فرع، رقم كارت، ملاحظة..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px"></label>
         <label>الفرع<select id="fu-branch">${optionList(uniq('branch'),'كل الفروع')}</select></label>
         <label>حالة السيارة<select id="fu-car-status"><option value="">كل الحالات</option><option>تحت الصيانة</option><option>حجز</option><option>متاحة للايجار</option><option>محولة غير مستلمة</option><option>مسروقة</option><option>للبيع</option><option>مؤجرة</option><option>خدمة</option><option>مفقودة</option></select></label>
         <label>المالك<select id="fu-owner">${optionList(uniq('owner'),'كل الملاك')}</select></label>

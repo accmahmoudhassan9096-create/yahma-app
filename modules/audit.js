@@ -138,6 +138,7 @@
             <button type="button" class="btn btn-ghost btn-small" id="audit-export-pdf">📑 PDF</button>
           </div>
         </div>
+        ${filterSearchRow('audit-ipt-search','ابحث بالحركة، التفاصيل، رقم اللوحة...')}
         <div class="filter-panel-body" id="audit-filter-body">
           <div class="fleet-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
             <label><b>المستخدم:</b>
@@ -149,9 +150,6 @@
               <select id="audit-sel-action" style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px;background:var(--paper,#fff);color:var(--text);width:100%">
                 <option value="">كل العمليات</option>
               </select>
-            </label>
-            <label style="grid-column:span 2"><b>بحث في السجل:</b>
-              <input id="audit-ipt-search" placeholder="ابحث بالحركة، التفاصيل، رقم اللوحة..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px;width:100%">
             </label>
           </div>
           <div class="filter-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">

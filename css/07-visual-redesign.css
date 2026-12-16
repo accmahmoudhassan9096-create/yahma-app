@@ -720,6 +720,10 @@ body.dark-mode .br-stat-unready { color: #FF9A9A !important; }
    مراجعة الجوال + الوضع الليلي
    ============================================================ */
 
+/* صف البحث الدائم فوق الفلاتر المخفية */
+.filter-search-row{padding:10px 0 2px}
+.filter-search-row .fleet-search-wrap{min-width:100%}
+
 /* ===== الجوال ===== */
 @media (max-width:700px){
   /* iOS بيكبّر الصفحة تلقائيًا لما حقل الإدخال خطه أقل من 16px.

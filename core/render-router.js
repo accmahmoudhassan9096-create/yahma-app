@@ -77,10 +77,13 @@ function render(){
     const licenseCount=document.getElementById('count-license-renewals'); if(licenseCount) licenseCount.textContent=licenseAlerts;
     const insuranceCount=document.getElementById('count-insurance-renewals'); if(insuranceCount) insuranceCount.textContent=insuranceAlerts;
     const ci=document.getElementById('count-inspections'); if(ci) ci.textContent = followUpAlerts;
-    const pendingPayments=loadInspectionPayments().length;
-    const paymentCount=document.getElementById('count-payments'); if(paymentCount) paymentCount.textContent=pendingPayments;
-    const paidCount=document.getElementById('count-paid'); if(paidCount) paidCount.textContent=loadPaidInspections().length;
-    const renewedCount=document.getElementById('count-renewed'); if(renewedCount) renewedCount.textContent=loadRenewedInspections().length;
+    /* ⭐ الرقم على التبويب = عدد الصفوف اللي المستخدم هيشوفها جوّه بالظبط
+       (بعد ربط كل طلب بسيارته في الأسطول، نطاق الفرع، وإزالة التكرار).
+       قبل كده كان بياخد الطلبات الخام فيظهر 7 برّه و6 جوّه. */
+    const payCnt = (kind) => typeof payDisplayCount === 'function' ? payDisplayCount(kind) : 0;
+    const paymentCount=document.getElementById('count-payments'); if(paymentCount) paymentCount.textContent=payCnt('pending');
+    const paidCount=document.getElementById('count-paid'); if(paidCount) paidCount.textContent=payCnt('paid');
+    const renewedCount=document.getElementById('count-renewed'); if(renewedCount) renewedCount.textContent=payCnt('renewed');
     try{ if(window.YahmaPayments&&typeof window.YahmaPayments.localByStatus==='function'){ window.YahmaPayments.localByStatus('pending'); window.YahmaPayments.localByStatus('paid'); } }catch(_){yahmaErr(_,'render-router.js:540');}
   const cb=document.getElementById('count-branches'); if(cb) cb.textContent = branches.length;
   const sync=document.getElementById('sync-status');if(sync){sync.textContent=window.syncMessage||'جاري الاتصال';sync.className='sync-status '+(window.supabaseReady?'online':'offline');}

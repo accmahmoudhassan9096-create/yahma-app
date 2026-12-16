@@ -87,6 +87,7 @@ function renderRenewals(content, mode='inspection'){
         <div><strong>🔎 فلاتر ${insuranceMode?'التأمين':licenseMode?'الرخص':'الفحص'}</strong><span>${isOpsInspection?'البحث في سيارات الفحص':'صفِّ النتائج حسب أي بند — ثم صدّر Excel أو PDF'}</span></div>
         <button type="button" class="btn btn-ghost btn-small fleet-filter-toggle ren-filter-toggle" id="ren-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button>
       </div>
+      ${filterSearchRow('ren-search','لوحة، مالك، فرع...')}
       <div class="filter-panel-body" id="ren-filter-body">
       ${isOpsInspection ? '' : `
       <div class="quick-filters" id="ren-quick">
@@ -99,7 +100,6 @@ function renderRenewals(content, mode='inspection'){
         `}
       </div>`}
       <div class="fleet-filter-grid"${isOpsInspection ? ' style="grid-template-columns:1fr;"' : ''}>
-        <label${isOpsInspection ? ' style="grid-column:1/-1;width:100%;"' : ''}>بحث<input id="ren-search" placeholder="لوحة، مالك، فرع..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px${isOpsInspection?';width:100%':''}"></label>
         ${isOpsInspection ? '' : `
         <label>الفرع<select id="ren-branch">${optionList(uniq('branch'),'كل الفروع')}</select></label>
         <label>حالة السيارة<select id="ren-car-status"><option value="">كل الحالات</option><option>تحت الصيانة</option><option>حجز</option><option>متاحة للايجار</option><option>محولة غير مستلمة</option><option>مسروقة</option><option>للبيع</option><option>مؤجرة</option><option>خدمة</option><option>مفقودة</option></select></label>

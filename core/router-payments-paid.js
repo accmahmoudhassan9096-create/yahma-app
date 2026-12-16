@@ -64,6 +64,7 @@ function renderPaidInspections(content){
       <div><strong>🔎 فلاتر طلبات تم الدفع</strong><span>صفِّ النتائج حسب اللوحة، الفرع، حالة الرخصة، أو المستخدم</span></div>
       <button type="button" class="btn btn-ghost btn-small fleet-filter-toggle" id="pay-paid-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button>
     </div>
+    ${filterSearchRow('pay-search-paid','رقم اللوحة، الفرع، المالك، المستخدم، الملاحظات...')}
     <div class="filter-panel-body" id="pay-paid-filter-body">
       <div class="quick-filters" id="paid-quick">
         <button type="button" class="quick-filter active" data-pq="all">الكل</button>
@@ -72,7 +73,6 @@ function renderPaidInspections(content){
         <button type="button" class="quick-filter" data-pq="today">📅 مدفوع اليوم</button>
       </div>
       <div class="fleet-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-        <label>بحث<input id="pay-search-paid" placeholder="رقم اللوحة، الفرع، المالك، المستخدم، الملاحظات..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px"></label>
         <label>الفرع<select id="pay-branch-paid">${branchOpts}</select></label>
         <label>اسم المالك<select id="pay-owner-paid">${ownerOpts}</select></label>
         <label>حالة الرخصة<select id="pay-lic-status-paid"><option value="">كل الحالات</option><option value="need">بانتظار تجديد الرخصة</option><option value="valid">الرخصة سارية</option></select></label>

@@ -63,6 +63,7 @@ function renderInspectionPayments(content){
       <div><strong>🔎 فلاتر طلبات تحت الدفع</strong><span>صفِّ النتائج حسب اللوحة، الفرع، الشركة، الملاحظات، أو المستخدم</span></div>
       <button type="button" class="btn btn-ghost btn-small fleet-filter-toggle" id="pay-pending-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button>
     </div>
+    ${filterSearchRow('pay-search-payments','رقم اللوحة، الفرع، الشركة، الرقم التسلسلي، المستخدم...')}
     <div class="filter-panel-body" id="pay-pending-filter-body">
       <div class="quick-filters" id="pending-quick">
         <button type="button" class="quick-filter active" data-pq="all">الكل (${rows.length})</button>
@@ -70,7 +71,6 @@ function renderInspectionPayments(content){
         <button type="button" class="quick-filter" data-pq="no_notes">⚪ بدون ملاحظات (${noNotesCount})</button>
       </div>
       <div class="fleet-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-        <label>بحث<input id="pay-search-payments" placeholder="رقم اللوحة، الفرع، الشركة، الرقم التسلسلي، المستخدم..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px"></label>
         <label>الفرع<select id="pay-branch-payments">${branchOpts}</select></label>
         <label>الشركة<select id="pay-company-payments">${compOpts}</select></label>
         <label>الملاحظات<select id="pay-note-payments">${noteOpts}</select></label>

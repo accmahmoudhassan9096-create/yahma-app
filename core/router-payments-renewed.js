@@ -68,6 +68,7 @@ function renderRenewedInspections(content){
       <div><strong>🔎 فلاتر تم التجديد</strong><span>صفِّ النتائج حسب اللوحة، الفرع، المستخدم، أو التاريخ</span></div>
       <button type="button" class="btn btn-ghost btn-small fleet-filter-toggle" id="pay-renewed-filter-toggle" aria-expanded="false">إظهار الفلاتر <span aria-hidden="true">⌄</span></button>
     </div>
+    ${filterSearchRow('pay-search-renewed','رقم اللوحة، الفرع، المالك، المستخدم، الملاحظات...')}
     <div class="filter-panel-body" id="pay-renewed-filter-body">
       <div class="quick-filters" id="renewed-quick">
         <button type="button" class="quick-filter active" data-rq="all">الكل</button>
@@ -75,7 +76,6 @@ function renderRenewedInspections(content){
         ${pendingLicenseCount > 0 ? `<button type="button" class="quick-filter" data-rq="needs-license">⚠️ بانتظار تجديد الرخصة (${pendingLicenseCount})</button>` : ''}
       </div>
       <div class="fleet-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-        <label>بحث<input id="pay-search-renewed" placeholder="رقم اللوحة، الفرع، المالك، المستخدم، الملاحظات..." style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px"></label>
         <label>الفرع<select id="pay-branch-renewed">${branchOpts}</select></label>
         <label>اسم المالك<select id="pay-owner-renewed">${ownerOpts}</select></label>
         <label>المستخدم<select id="pay-user-renewed">${userOpts}</select></label>

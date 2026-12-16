@@ -189,6 +189,31 @@ function payInUserBranch(item, car) {
   return b === String(scope).trim();
 }
 
+/* صف بحث دايم الظهور فوق الفلاتر المخفية — نفس شكل بحث تبويب الأسطول. */
+function filterSearchRow(id, placeholder) {
+  return '<div class="filter-search-row"><div class="fleet-search-wrap">'
+    + '<span aria-hidden="true">⌕</span>'
+    + '<input id="' + id + '" aria-label="بحث" placeholder="' + escapeHtml(placeholder) + '">'
+    + '</div></div>';
+}
+
+/* أرقام التبويبات الجانبية = عدد الصفوف اللي المستخدم شايفها في التبويب
+   بالظبط (نفس السلسلة: طلبات ← سيارات الأسطول ← نطاق الفرع ← إزالة التكرار).
+   قبل كده كان الرقم بياخد الطلبات الخام، فيظهر 7 برّه و6 جوّه. */
+function payDisplayRows(kind) {
+  var list = kind === 'paid' ? loadPaidInspections()
+    : kind === 'renewed' ? loadRenewedInspections()
+    : loadInspectionPayments();
+  var cars = (typeof fleet !== 'undefined' && Array.isArray(fleet)) ? fleet : [];
+  var byId = new Map(cars.map(function (c) { return [String(c.id), c]; }));
+  var raw = (list || []).map(function (item) { return { item: item, car: byId.get(String(item.carId)) }; })
+    .filter(function (r) { return r.car && payInUserBranch(r.item, r.car); });
+  return deduplicatePaymentRows(raw);
+}
+function payDisplayCount(kind) {
+  try { return payDisplayRows(kind).length; } catch (_) { return 0; }
+}
+
 function payNoteCell(car) {
   if (!car) return '<td>—</td>';
   const tab = (typeof window.yahmaGetTab === 'function') ? window.yahmaGetTab() : '';

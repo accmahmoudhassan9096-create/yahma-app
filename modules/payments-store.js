@@ -851,8 +851,11 @@ function diagnose() {
     var pendingCount = document.getElementById('count-payments');
     var paidCount = document.getElementById('count-paid');
     try {
-      if (pendingCount) pendingCount.textContent = localByStatus('pending').length;
-      if (paidCount) paidCount.textContent = localByStatus('paid').length;
+      /* نفس أرقام التبويبات المعروضة — مش الطلبات الخام */
+      var disp = (kind) => (typeof global.payDisplayCount === 'function') ? global.payDisplayCount(kind) : null;
+      var p = disp('pending'), d = disp('paid');
+      if (pendingCount) pendingCount.textContent = p === null ? localByStatus('pending').length : p;
+      if (paidCount) paidCount.textContent = d === null ? localByStatus('paid').length : d;
     } catch(_){yahmaErr(_,'payments-store.js:615');}
   }
 
