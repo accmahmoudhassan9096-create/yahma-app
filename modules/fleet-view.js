@@ -1013,7 +1013,7 @@
     const container=document.getElementById('export-columns-list');
     if(!container) return;
     container.innerHTML=EXPORT_COLUMNS.map(col=>`
-      <label style="display:flex;align-items:center;gap:6px;padding:6px;border:1px solid var(--line,#e1e6f1);border-radius:8px;cursor:pointer;background:#fff">
+      <label class="export-col-item" style="display:flex;align-items:center;gap:6px;padding:6px;border:1px solid var(--line,#e1e6f1);border-radius:8px;cursor:pointer">
         <input type="checkbox" class="export-col-chk" data-key="${col.key}" checked style="accent-color:#0B918D">
         <span>${col.label}</span>
       </label>

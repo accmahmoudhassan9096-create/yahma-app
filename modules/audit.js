@@ -161,7 +161,7 @@
         </div>
       </div>
 
-      <div class="table-scroll" style="max-height:65vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper,#fff)">
+      <div class="table-scroll" style="max-height:65vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
         <table class="fleet-table" style="min-width:750px">
           <thead>
             <tr>

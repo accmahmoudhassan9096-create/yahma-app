@@ -715,3 +715,75 @@ body.dark-mode .br-stat-unready { color: #FF9A9A !important; }
 .table-scroll .row-actions{flex-wrap:nowrap!important;white-space:nowrap!important;min-width:max-content}
 /* خلايا الملاحظات اللي كانت بتستخدم textarea/input تتحول لنص سطر واحد */
 .pay-note-input,.ren-note-input,.fu-note-input{max-width:220px;text-overflow:ellipsis}
+
+/* ============================================================
+   مراجعة الجوال + الوضع الليلي
+   ============================================================ */
+
+/* ===== الجوال ===== */
+@media (max-width:700px){
+  /* iOS بيكبّر الصفحة تلقائيًا لما حقل الإدخال خطه أقل من 16px.
+     القاعدة دي بتمنع القفزة المزعجة وقت الكتابة. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select, textarea{font-size:16px !important}
+  /* مساحة لمس آمنة: أزرار الجداول كانت 23×29px */
+  .fleet-table .btn-small,
+  .row-actions .btn,
+  .bulk-bar .btn-small{min-height:36px;min-width:36px}
+  /* شريط علوي أنحف شوية على الموبايل */
+  .topbar-v43{padding-top:8px !important;padding-bottom:8px !important}
+  /* المودالات ما تخرجش عن الشاشة */
+  .modal{width:calc(100vw - 20px) !important;max-width:calc(100vw - 20px) !important;margin:10px !important}
+  .overlay > .modal, .modal-overlay > .modal{max-height:calc(100vh - 24px) !important}
+}
+@media (max-width:420px){
+  .modal{width:calc(100vw - 12px) !important;max-width:calc(100vw - 12px) !important;margin:6px !important}
+}
+
+/* ===== الوضع الليلي ===== */
+body.dark-mode .table-scroll{background:var(--panel) !important}
+body.dark-mode .boc-legend-total{background:#1F2A3A !important;color:#CBD5E1 !important}
+body.dark-mode #auth-email,
+body.dark-mode #auth-password{background:#111827 !important;color:#E5E7EB !important;border-color:#374151 !important}
+body.dark-mode #auth-google-btn{background:#172033 !important;color:#E5E7EB !important;border-color:#374151 !important}
+/* 06 بتحط خلفية فاتحة بقاعدة عالية التخصيص على حقول الملاحظات — override بنفس القوة */
+body.dark-mode #content #ren-table .ren-note-input,
+body.dark-mode #content #fu-tbody .fu-note-input,
+body.dark-mode #content .pay-note-input{background:#263442 !important;border-color:#3A4A5E !important;color:#E7EEF5 !important}
+
+/* نافذة التنبيهات + تنبيه الفحص الديناميكيين */
+.pa-panel{background:#fff;color:#172B3D}
+.pa-alert-box{background:#fff;color:#172B3D}
+.pa-alert-note{background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D}
+.pa-panel-head{color:#9A5B12}
+.pa-row{border-bottom:1px solid #EDF0F5}
+.pa-row-branch{color:#718096}
+.pa-row-status.is-expired{color:#B91C1C}
+.pa-row-status.is-soon{color:#B45309}
+body.dark-mode .pa-panel{background:#172033;color:#E5E7EB;border:1px solid #374151}
+body.dark-mode .pa-alert-box{background:#1B2437;color:#F3F4F6}
+body.dark-mode .pa-alert-note{background:#2A1B1B;border-color:#7F1D1D;color:#FCA5A5}
+body.dark-mode .pa-panel-head{color:#FBBF24}
+body.dark-mode .pa-row{border-bottom-color:#2A3648}
+body.dark-mode .pa-row-branch{color:#9AA6B8}
+body.dark-mode .pa-row-status.is-expired{color:#F87171}
+body.dark-mode .pa-row-status.is-soon{color:#FBBF24}
+
+/* ===== آخر طبقة: قواعد أقدم في 04/06 بتخصص أعلى، فبنغلبها بالـID ===== */
+body.dark-mode #content .btn-ghost,
+body.dark-mode #content button.btn-ghost{background:#1A3044 !important;border-color:#344A5D !important;color:#DDE8EE !important}
+body.dark-mode #content .rp-tab{background:#172B3E !important;border-color:#344B5F !important;color:#C4D3DD !important}
+body.dark-mode #content .pay-note-input,
+body.dark-mode #content .ren-note-input,
+body.dark-mode #content .fu-note-input{background:#263442 !important;border-color:#3A4A5E !important;color:#E7EEF5 !important}
+body.dark-mode .table-scroll{background:#172033 !important}
+body.dark-mode .modern-branch-card{background:#1B2736 !important;border-color:#2E3B4E !important}
+body.dark-mode .modern-header-pill{background:#1F2A3A !important;color:#CBD5E1 !important;border-color:#334155 !important}
+/* خريطة الفروع (Leaflet) بتبقى فاتحة جداً في الوضع الليلي — عكس ألوانها
+   مع الحفاظ على الطابع الطبيعي (نفس الأسلوب المعروف لخرايط OSM). */
+body.dark-mode #region-map{background:#0F1B2A !important}
+body.dark-mode #region-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
+body.dark-mode #content .table-scroll:not(.fleet-table-wrap){background:#172033 !important}
+/* عناصر التصدير المخصص */
+.export-col-item{background:#fff}
+body.dark-mode .export-col-item{background:#172033 !important;border-color:#374151 !important;color:#E5E7EB !important}
