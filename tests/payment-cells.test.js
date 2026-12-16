@@ -386,21 +386,41 @@ test('خلايا العرض متنسّقة (خط، محاذاة، التفاف)'
   assert.ok(!/\.pay-cell\.saving/.test(light), 'لسه في حالة saving بتاع input');
 });
 
-/* ===== أعمدة تبويبات الدفع الإضافية =====
-   الماركة + النوع + حالة السيارة + المدة لازم يكونوا في التلات تبويبات
-   في الجدول **والتصدير** مع بعض — لو واحد منهم نسي واحد، المستخدم
-   بيشوف عمود في الشاشة وناقص في الملف. */
+/* ===== ترتيب أعمدة تبويبات الدفع =====
+   الترتيب المعتمد واحد في التلات تبويبات ومصدره واحد:
+   الماركة → النوع → الموديل → التسلسلي → الحاسب → الشركة →
+   المدة → تاريخ الطلب → حالة الدفع. */
 
-test('التلات تبويبات فيها الماركة والنوع وحالة السيارة والمدة (جدول + تصدير)', () => {
+test('التلات تبويبات بترسم نفس الأعمدة الأساسية من مصدر واحد', () => {
   const router = PAYCODE();
-  /* count مرة لكل تبويب — التعريف نفسه مكتوب بمسافة بعد الفاصلة
-     (item, car) فمش بيتحسب. */
   const count = (needle) => router.split(needle).length - 1;
-  assert.strictEqual(count('${payExtraThs()}'), 3, 'ترويسة الأعمدة مش في التلات تبويبات');
-  assert.strictEqual(count('${payExtraTds(item,car)}'), 3, 'خلايا الأعمدة مش في التلات تبويبات');
-  /* بفاصلة بعدها عشان ما نعدّش سطر التعريف نفسه */
-  assert.strictEqual(count('payExtraExportHeaders(),'), 3, 'تصدير الترويسة مش في التلات');
-  assert.strictEqual(count('payExtraExportValues(item,car)'), 3, 'تصدير القيم مش في التلات');
+  assert.strictEqual(count('${payMainThs()}'), 3, 'الترويسة مش في التلات تبويبات');
+  assert.strictEqual(count('${payMainTds(item,car)}'), 3, 'الخلايا مش في التلات تبويبات');
+});
+
+test('ترتيب الأعمدة الأساسية مطابق للمطلوب', () => {
+  const router = PAYCODE();
+  const body = /function payMainThs\(\) \{([\s\S]*?)\n\}/.exec(router);
+  assert.ok(body, 'مالقتش payMainThs');
+  /* نصوص دقيقة — «تاريخ الطلب» موجود كمان جوّه title بتاع عمود المدة */
+  const order = ['الماركة</th>', 'النوع</th>', 'الموديل</th>', 'CORE_PAY_HEADERS', '>المدة</th>', '<th>تاريخ الطلب</th>', 'حالة الدفع'];
+  const flat = body[1].replace(/\s+/g, ' ');
+  let last = -1;
+  order.forEach((col) => {
+    const at = flat.indexOf(col);
+    assert.ok(at > last, 'العمود «' + col + '» مش في مكانه الصحيح');
+    last = at;
+  });
+  /* والخلايا بنفس الترتيب */
+  const tds = /function payMainTds\(item, car\) \{([\s\S]*?)\n\}/.exec(router);
+  assert.ok(tds, 'مالقتش payMainTds');
+  const tflat = tds[1].replace(/\s+/g, ' ');
+  ['car.brand', 'car.type', 'car.model', 'car.serial', 'car.accountNo', 'car.companyName', 'payDurationText(item)', 'item && item.requestedAt', 'st.level']
+    .reduce((prev, needle) => {
+      const at = tflat.indexOf(needle);
+      assert.ok(at > prev, 'الخلية «' + needle + '» مش في مكانها الصحيح');
+      return at;
+    }, -1);
 });
 
 test('عمود المدة بيتحسب من تاريخ الطلب وبيزيد مع الوقت', () => {

@@ -89,7 +89,7 @@ function renderRenewedInspections(content){
   ${paymentsSyncWarningHtml()}
   ${payBulkBarFor('renewed')}
   <div class="table-scroll"><table class="fleet-table" id="pay-table-renewed"><thead><tr>
-    ${payCheckHeader('renewed',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th>${modelTh()}<th>الفرع</th><th>الرقم التسلسلي</th><th>رقم الحاسب</th><th>اسم المالك</th>${payExtraThs()}<th>تاريخ الطلب</th><th>تاريخ الدفع</th><th>تاريخ التجديد</th><th>الرخصة الجديدة</th><th>الحالة</th><th>ملاحظات</th><th>المستخدم</th><th>إجراء</th>
+    ${payCheckHeader('renewed',rows.map(function(r){return String(r.item.id);}))}<th>رقم اللوحة</th>${payMainThs()}<th>المستخدم</th><th>ملاحظات</th><th>الفرع</th><th>المالك</th><th>حالة السيارة</th><th>تاريخ الدفع</th><th>تاريخ التجديد</th><th>الرخصة الجديدة</th><th>إجراء</th>
   </tr></thead><tbody id="pay-tbody-renewed">
   </tbody></table></div>`;
 
@@ -133,19 +133,15 @@ function renderRenewedInspections(content){
     tbody.innerHTML = list.length ? list.map(({item,car})=>{
       const stamp=stampOf(item);
       return `<tr>${payCheckCell('renewed',item.id,car.plate)}<td class="plate">${escapeHtml(car.plate||item.plate||'—')}</td>
-        ${modelTd(car)}
-        <td>${escapeHtml(car.branch||item.branch||'—')}</td>
-        <td class="serial-cell">${escapeHtml(car.serial||'—')}</td>
-        <td>${escapeHtml(car.accountNo||car.ownerNumber||'—')}</td>
+        ${payMainTds(item,car)}
+        <td>${escapeHtml(resolveItemUserName(item))}</td>
+        ${payNoteCell(car)}
+        ${payBranchTd(item,car)}
         <td>${escapeHtml(car.owner||car.companyName||'—')}</td>
-        ${payExtraTds(item,car)}
-        <td>${escapeHtml(formatArabicDate(item.requestedAt))}</td>
+        ${payCarStatusTd(car)}
         <td>${escapeHtml(formatArabicDate(item.paidAt))}</td>
         <td><b>${escapeHtml(formatArabicDate(stamp))}</b></td>
         <td>${fmtDate(car.licenseExpiry)}</td>
-        <td><span class="tag green">تم التجديد</span></td>
-        ${payNoteCell(car)}
-        <td>${escapeHtml(resolveItemUserName(item))}</td>
         <td>${canDeleteHere() ? `<button type="button" class="btn btn-ghost btn-small" data-stepback-renewed="${escapeHtml(item.id)}" title="رجوع السيارة لِتبويب «تم الدفع»">↩ رجوع لِتم الدفع</button> <button type="button" class="btn btn-danger btn-small" data-del-car="${escapeHtml(car.id)}" data-plate="${escapeHtml(car.plate||'')}" title="حذف السيارة نهائيًا">🗑</button>` : '<span class="tag grey" style="opacity:0.75">عرض فقط</span>'}</td></tr>`;
     }).join('') : '<tr><td class="empty-span"><div class="empty">لم يتم تسجيل أي تجديد بعد</div></td></tr>';
 
@@ -155,13 +151,13 @@ function renderRenewedInspections(content){
     window._yahmaCurrentPdfData=()=>({
       title:'سجل تجديد الرخص',
       subtitle:'عدد العمليات: '+list.length,
-      headers:['رقم اللوحة',modelExportHeader(),'الفرع','الرقم التسلسلي','رقم الحاسب','اسم المالك'].concat(payExtraExportHeaders(),['تاريخ الطلب','تاريخ الدفع','تاريخ التجديد','الرخصة الجديدة','الحالة','ملاحظات','المستخدم']),
+      headers:['رقم اللوحة'].concat(payMainExportHeaders(),['المستخدم','ملاحظات','الفرع','المالك','حالة السيارة','تاريخ الدفع','تاريخ التجديد','الرخصة الجديدة']),
       rows:list.map(({item,car})=>[
-        car.plate||item.plate||'—', modelExportValue(car), car.branch||item.branch||'—',
-        car.serial||'—', car.accountNo||car.ownerNumber||'—', car.owner||car.companyName||'—']
-        .concat(payExtraExportValues(item,car))
-        .concat([formatArabicDate(item.requestedAt), formatArabicDate(item.paidAt),
-        formatArabicDate(stampOf(item)), fmtDate(car.licenseExpiry), 'تم التجديد', car.notes||'—', resolveItemUserName(item)]))
+        car.plate||item.plate||'—']
+        .concat(payMainExportValues(item,car))
+        .concat([resolveItemUserName(item), car.notes||'—', ((car&&car.branch)||item.branch||'—'),
+        car.owner||car.companyName||'—', payCarStatusExportValue(car),
+        formatArabicDate(item.paidAt), formatArabicDate(stampOf(item)), fmtDate(car.licenseExpiry)]))
     });
 
     bindRowButtons();

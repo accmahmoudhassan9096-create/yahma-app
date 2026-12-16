@@ -96,21 +96,77 @@ function corePayCellsHtml(car) {
     return '<td class="pay-cell">' + escapeHtml(car[def.field] || '—') + '</td>';
   }).join('');
 }
-/* عمود الموديل (سنة الصنع) — مستقل عن حقول الدفع المقفولة بالاختبارات،
-   بيظهر في تلات تبويبات الدفع + تصديرهم. */
-function modelTh() { return '<th>الموديل</th>'; }
-function modelTd(car) { return '<td class="pay-cell">' + escapeHtml((car && car.model) || '—') + '</td>'; }
-function modelExportHeader() { return 'الموديل'; }
-function modelExportValue(car) { return (car && car.model) || '—'; }
-
-/* ===== أعمدة إضافية في تبويبات الدفع (تحت الدفع / تم الدفع / تم التجديد) =====
-   الماركة + النوع + حالة السيارة + المدة.
-   «المدة» = من وقت الفحص (تاريخ الطلب) حتى الآن — فبتزيد كل يوم لوحدها.
-   مجموعة واحدة بتستخدمها الترويسة والصفوف والتصدير في التلات تبويبات،
-   فمافيش احتمال إن جدول يطلع عمود والتصدير ينساه. */
-function payExtraThs() {
-  return '<th>الماركة</th><th>النوع</th><th>حالة السيارة</th>'
-    + '<th title="من وقت الفحص (تاريخ الطلب) حتى الآن">المدة</th>';
+/* ===== الأعمدة الأساسية لدورة الدفع =====
+   التلات تبويبات (تحت الدفع / تم الدفع / تم التجديد) بتستخدم نفس الترتيب
+   المعتمد:
+     الماركة → النوع → الموديل → الرقم التسلسلي → رقم الحاسب الآلي →
+     اسم الشركة → المدة → تاريخ الطلب → حالة الدفع
+   الترويسة والخلايا والتصدير كلهم من هنا، فمافيش احتمال عمود يظهر
+   في الجدول وينسى في الملف. */
+function payPlainTd(v) {
+  return '<td class="pay-cell">' + escapeHtml(v || '—') + '</td>';
+}
+function payStatusOf(item) {
+  if (String((item && item.status) || '') === 'pending') return { level: 'amber', label: 'تحت الدفع' };
+  var renewed = false;
+  try {
+    var P = (typeof window !== 'undefined' && window.YahmaPayments) || null;
+    renewed = (P && typeof P.isRenewed === 'function')
+      ? P.isRenewed(item)
+      : String((item && item.note) || '').indexOf('license-renewed') === 0;
+  } catch (_) {}
+  return renewed ? { level: 'green', label: 'تم التجديد' } : { level: 'green', label: 'تم الدفع' };
+}
+function payMainThs() {
+  return '<th>الماركة</th><th>النوع</th><th>الموديل</th>'
+    + CORE_PAY_HEADERS
+    + '<th title="من وقت الفحص (تاريخ الطلب) حتى الآن">المدة</th>'
+    + '<th>تاريخ الطلب</th><th>حالة الدفع</th>';
+}
+function payMainTds(item, car) {
+  car = car || {};
+  var st = payStatusOf(item);
+  return payPlainTd(car.brand)
+    + payPlainTd(car.type)
+    + payPlainTd(car.model)
+    + '<td class="serial-cell">' + escapeHtml(car.serial || '—') + '</td>'
+    + '<td class="pay-cell">' + escapeHtml(car.accountNo || car.ownerNumber || '—') + '</td>'
+    + '<td class="pay-cell">' + escapeHtml(car.companyName || car.owner || '—') + '</td>'
+    + '<td class="pay-cell">' + escapeHtml(payDurationText(item)) + '</td>'
+    + '<td>' + escapeHtml(formatArabicDate(item && item.requestedAt)) + '</td>'
+    + '<td><span class="tag ' + st.level + '">' + escapeHtml(st.label) + '</span></td>';
+}
+function payMainExportHeaders() {
+  return ['الماركة', 'النوع', 'الموديل', 'الرقم التسلسلي', 'رقم الحاسب الآلي', 'اسم الشركة', 'المدة', 'تاريخ الطلب', 'حالة الدفع'];
+}
+function payMainExportValues(item, car) {
+  car = car || {};
+  return [car.brand || '—', car.type || '—', car.model || '—', car.serial || '—',
+    car.accountNo || car.ownerNumber || '—', car.companyName || car.owner || '—',
+    payDurationText(item), formatArabicDate(item && item.requestedAt), payStatusOf(item).label];
+}
+/* أعمدة إضافية بتتحفظ في آخر الجدول قبل «الإجراء»: الفرع وحالة السيارة
+   (واللي كل تبويب له زيادة خاصة زي تواريخ الدفع والتجديد). */
+function payCarStatusTd(car) {
+  car = car || {};
+  var st = (typeof textTag === 'function')
+    ? textTag(car.carStatus)
+    : { level: 'grey', label: car.carStatus || 'غير محدد' };
+  return '<td class="pay-cell"><span class="tag ' + st.level + '">' + escapeHtml(st.label) + '</span></td>';
+}
+function payCarStatusExportValue(car) {
+  car = car || {};
+  return (typeof textTag === 'function') ? textTag(car.carStatus).label : (car.carStatus || 'غير محدد');
+}
+function payBranchTd(item, car) {
+  return payPlainTd((car && car.branch) || (item && item.branch));
+}
+function payDurationText(item) {
+  var start = item && (item.requestedAt || item.createdAt || item.created_at);
+  if (!start) return '—';
+  var t = new Date(start).getTime();
+  if (isNaN(t)) return '—';
+  return fmtPayDuration(Date.now() - t);
 }
 function fmtPayDuration(ms) {
   var mins = Math.floor(Math.max(0, ms) / 60000);
@@ -120,23 +176,6 @@ function fmtPayDuration(ms) {
   var days = Math.floor(hours / 24);
   if (days < 60) return days + ' يوم';
   return Math.floor(days / 30) + ' شهر';
-}
-function payDurationText(item) {
-  var start = item && (item.requestedAt || item.createdAt || item.created_at);
-  if (!start) return '—';
-  var t = new Date(start).getTime();
-  if (isNaN(t)) return '—';
-  return fmtPayDuration(Date.now() - t);
-}
-function payExtraTds(item, car) {
-  car = car || {};
-  var st = (typeof textTag === 'function')
-    ? textTag(car.carStatus)
-    : { level: 'grey', label: car.carStatus || 'غير محدد' };
-  return '<td class="pay-cell">' + escapeHtml(car.brand || '—') + '</td>'
-    + '<td class="pay-cell">' + escapeHtml(car.type || '—') + '</td>'
-    + '<td class="pay-cell"><span class="tag ' + st.level + '">' + escapeHtml(st.label) + '</span></td>'
-    + '<td class="pay-cell">' + escapeHtml(payDurationText(item)) + '</td>';
 }
 /* نطاق الفرع في تبويبات الدفع: المستخدم المرتبط بفرع (profiles.branch_name)
    مايشوفش طلبات فرع تاني. المدير أو اللي مش مربوط بفرع بيرجع null = كل الفروع.
@@ -148,14 +187,6 @@ function payInUserBranch(item, car) {
   if (!scope) return true;
   var b = String((car && car.branch) || (item && item.branch) || '').trim();
   return b === String(scope).trim();
-}
-function payExtraExportHeaders() { return ['الماركة', 'النوع', 'حالة السيارة', 'المدة']; }
-function payExtraExportValues(item, car) {
-  car = car || {};
-  var st = (typeof textTag === 'function')
-    ? textTag(car.carStatus)
-    : { label: car.carStatus || 'غير محدد' };
-  return [car.brand || '—', car.type || '—', st.label, payDurationText(item)];
 }
 
 function payNoteCell(car) {
