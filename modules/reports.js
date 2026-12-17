@@ -952,6 +952,7 @@
     var idle30Count = 0;
     var idle60Count = 0;
     var rentedNowCount = 0;
+    var availableNowCount = 0;
     var idleCarsTotal = 0;
     var idleKnownCars = 0;
     var idleDaysSum = 0;
@@ -965,12 +966,20 @@
       if (!car) return;
       var bName = String(car.branch || '').trim() || 'بدون فرع';
       if (!bMap[bName]) {
-        bMap[bName] = { total: 0, rentedNow: 0, idle: 0, idle15: 0, idle30: 0, idle60: 0, noActivity: 0, idleDaysSum: 0, idleKnownCount: 0 };
+        bMap[bName] = { total: 0, rentedNow: 0, availableNow: 0, idle: 0, idle15: 0, idle30: 0, idle60: 0, noActivity: 0, idleDaysSum: 0, idleKnownCount: 0 };
       }
       bMap[bName].total++;
 
       var status = String(car.carStatus || '').trim();
       var rented = isRentedNow(car);
+      /* «متاحة للتأجير» بالمعنى الدقيق — مقام نسبة التشغيل مع المؤجرة */
+      var availNow = !rented && ((typeof isAvailableForRent === 'function')
+        ? isAvailableForRent(status)
+        : (typeof carStatusReady === 'function' && carStatusReady(status)));
+      if (availNow) {
+        availableNowCount++;
+        bMap[bName].availableNow++;
+      }
       if (rented) {
         rentedNowCount++;
         bMap[bName].rentedNow++;
@@ -1038,12 +1047,14 @@
     var bRows = Object.keys(bMap).map(function (name) {
       var b = bMap[name];
       var avgIdle = b.idleKnownCount ? Math.round((b.idleDaysSum / b.idleKnownCount) * 10) / 10 : 0;
-      var utilPct = b.total ? pctOf(b.rentedNow, b.total) : 0;
+      var utilBase = b.rentedNow + b.availableNow;
+      var utilPct = utilBase ? pctOf(b.rentedNow, utilBase) : 0;
       return [name, b.total, b.rentedNow, b.idle, b.idle15, b.idle30, b.idle60, b.noActivity, avgIdle, utilPct];
     }).sort(function (a, b) { return b[1] - a[1]; });
 
     var avgIdleDaysOverall = idleKnownCars ? Math.round((idleDaysSum / idleKnownCars) * 10) / 10 : 0;
-    var overallUtilPct = model.total ? pctOf(rentedNowCount, model.total) : 0;
+    var overallUtilBase = rentedNowCount + availableNowCount;
+    var overallUtilPct = overallUtilBase ? pctOf(rentedNowCount, overallUtilBase) : 0;
     var idleUnknownCars = idleCarsTotal - idleKnownCars;
     var coverageNote = 'مدة الركود بتغطي ' + num(idleKnownCars) + ' سيارة من أصل '
       + num(idleCarsTotal) + ' غير مؤجرة' + (idleUnknownCars ? ' — الباقي (' + num(idleUnknownCars)
@@ -1074,7 +1085,7 @@
       sections: [
         {
           title: 'تحليل التشغيل والركود حسب الفرع',
-          note: 'نسبة التشغيل = السيارات المؤجرة حالياً ÷ إجمالي سيارات الفرع. مدة الركود = الأيام من بداية عدم التأجير (idle_since). «بلا نشاط» = غير مؤجرة ومن غير أي حركة في سجل الفحص. ' + coverageNote,
+          note: 'نسبة التشغيل = السيارات المؤجرة حالياً ÷ (المؤجرة + المتاحة للتأجير). مدة الركود = الأيام من بداية عدم التأجير (idle_since). «بلا نشاط» = غير مؤجرة ومن غير أي حركة في سجل الفحص. ' + coverageNote,
           headers: ['الفرع', 'السيارات', 'مؤجرة حالياً', 'غير مؤجرة', 'راكدة (+15 يوم)', 'راكدة (+30 يوم)', 'راكدة (+60 يوم)', 'بلا نشاط', 'متوسط أيام الركود', 'نسبة التشغيل'],
           rows: bRows,
           foot: ['الإجمالي', model.total, rentedNowCount, idleCarsTotal, idle15Count, idle30Count, idle60Count, noActivityCount, avgIdleDaysOverall, overallUtilPct],

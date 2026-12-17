@@ -383,6 +383,11 @@
     const s = normStatus(value);
     return s === 'نشط' || s === 'موجوده' || s === 'متاحه للايجار';
   }
+  /* «متاحة للتأجير» بالمعنى الدقيق المستخدم في نسبة التشغيل:
+     حالة السيارة «متاحة للايجار» بس. */
+  function isAvailableForRent(value){
+    return normStatus(value) === 'متاحه للايجار';
+  }
   function carStatusMatch(value, want){
     const got = normStatus(value), w = normStatus(want);
     if (!w) return true;
@@ -531,7 +536,7 @@
     uid, normalizeDateValue, daysFromNow, expiresWithinMonths, dateStatus, licenseDisplayStatus,
     cardDisplayStatus, inspectionDisplayStatus, textTag, escapeHtml,
     fmtDate, addDays, addYears, defaultLicenseExpiry, LICENSE_YEARS, todayStr,
-    carStatusOut, carStatusActive, carStatusMatch, carStatusReady, normStatus,
+    carStatusOut, carStatusActive, carStatusMatch, carStatusReady, isAvailableForRent, normStatus,
     brandKey, canonicalBrand, REGION_DEFS, regionOfBranch, CITY_COORDS, cityOfBranch,
     CHURN_DOCS, CHURN_BUCKETS, carChurn, churnStats,
     normalizeSearchText, plateMatchesQuery, carMatchesSearch,

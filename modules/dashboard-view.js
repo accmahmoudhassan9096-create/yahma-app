@@ -50,7 +50,14 @@ function getActivityIcon(title, detail) {
    كل عمود فيه بياناته مكتوبة فوق الجزء نفسه + إجمالي الفرع أعلى العمود. */
 function buildBranchOccupancyChart(branchOccupancy){
   let list = Array.isArray(branchOccupancy) ? branchOccupancy : [];
-  const occ = (b) => Number(b && b.occPct) || (Number(b && b.total) ? Math.round((Number(b.rented)||0) / Number(b.total) * 100) : 0);
+  /* نسبة التشغيل = المؤجرة ÷ (المؤجرة + المتاحة للتأجير) */
+  const occ = (b) => {
+    if (b && b.occPct != null && Number.isFinite(Number(b.occPct))) return Number(b.occPct);
+    const rented = Number(b && b.rented) || 0;
+    const avail = Number(b && (b.availableForRent != null ? b.availableForRent : b.available)) || 0;
+    const base = rented + avail;
+    return base ? Math.round((rented / base) * 100) : 0;
+  };
   // ترتيب الفروع بنسبة التشغيل (مش بالعدد) — الأعلى أولاً
   list = list.slice().sort((a, b) => occ(b) - occ(a));
   if(!list.length) return '<div class="empty">لا توجد بيانات فروع</div>';

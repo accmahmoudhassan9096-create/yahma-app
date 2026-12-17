@@ -191,11 +191,17 @@ function computeDashboardState(fleet) {
     try { if (typeof normStatus === 'function') return normStatus(raw); } catch (_) {}
     return raw.replace(/[ً-ْ]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ة/g, 'ه').trim();
   };
-  const availableForRent = cars.filter(c => normCareer(c && c.carStatus) === 'متاحه للايجار');
+  const isAvailStatus = (v) => (typeof isAvailableForRent === 'function')
+    ? isAvailableForRent(v)
+    : normCareer(v) === 'متاحه للايجار';
+  const availableForRent = cars.filter(c => isAvailStatus(c && c.carStatus));
   const availableCount = availableForRent.length;
 
-  // نسبة التشغيل = السيارات المؤجرة / الإجمالي * 100
-  const occupancyRate = total ? Math.round((rented / total) * 100) : 0;
+  /* ⭐ نسبة التشغيل = المؤجرة ÷ (المؤجرة + المتاحة للتأجير).
+     السيارات اللي في الصيانة/الحجز/خارج الخدمة مش داخلة المقام،
+     فالنسبة بتعبر عن الأسطول القابل للتأجير فعلاً. */
+  const rentableBase = rented + availableCount;
+  const occupancyRate = rentableBase ? Math.round((rented / rentableBase) * 100) : 0;
 
   // أكثر السيارات المتاحة للإيجار (الأقل استخداماً - أقل عداد أو أكثر أيام ركود)
   const availableForRentSorted = [...availableForRent].sort((a, b) => {
@@ -216,9 +222,13 @@ function computeDashboardState(fleet) {
     .filter(([name]) => !ignoredBranches.includes(name) && !isReportExcludedBranch(name))
     .map(([name, x]) => {
     const rentedInBranch = cars.filter(f => (f.branch || 'غير محدد') === name && String(f.carStatus || '').includes('مؤجر')).length;
+    /* available للرسم المكدّس = كل غير المؤجرة (الجزء التاني من العمود)،
+       وavailableForRent هو اللي يدخل في نسبة التشغيل. */
     const availableInBranch = Math.max(0, x.total - rentedInBranch);
-    const occPct = x.total ? Math.round((rentedInBranch / x.total) * 100) : 0;
-    return { name, total: x.total, rented: rentedInBranch, available: availableInBranch, occPct };
+    const availableForRentInBranch = cars.filter(f => (f.branch || 'غير محدد') === name && isAvailStatus(f.carStatus)).length;
+    const occBase = rentedInBranch + availableForRentInBranch;
+    const occPct = occBase ? Math.round((rentedInBranch / occBase) * 100) : 0;
+    return { name, total: x.total, rented: rentedInBranch, available: availableInBranch, availableForRent: availableForRentInBranch, occPct };
   });
   const topOccupiedBranch = [...branchOccupancy].sort((a, b) => b.occPct - a.occPct)[0];
   const topIdleBranchByOcc = [...branchOccupancy].sort((a, b) => a.occPct - b.occPct)[0];

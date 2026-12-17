@@ -105,7 +105,7 @@
     var byBranch = Object.create(null);
     function bucket(branchName) {
       var key = String(branchName || '').trim() || 'غير محدد';
-      if (!byBranch[key]) byBranch[key] = { total: 0, rented: 0, idle: 0, available: 0, ready: 0, idleDaysSum: 0, idleDaysMax: 0, idleLoss: 0 };
+      if (!byBranch[key]) byBranch[key] = { total: 0, rented: 0, idle: 0, available: 0, availRent: 0, ready: 0, idleDaysSum: 0, idleDaysMax: 0, idleLoss: 0 };
       return byBranch[key];
     }
     list.forEach(function (car) {
@@ -115,6 +115,8 @@
       if (isRentedStatus(car.carStatus)) {
         b.rented++;
       } else {
+        /* «متاحة للتأجير» بالمعنى الدقيق — أساس نسبة التشغيل */
+        if (typeof global.isAvailableForRent === 'function' && global.isAvailableForRent(car.carStatus)) b.availRent++;
         b.idle++;
         var days = idleDaysFor(car, ref);
         b.idleDaysSum += days;
@@ -131,6 +133,8 @@
       var total = agg.total || 0;
       var rented = agg.rented || 0;
       var idle = agg.idle || 0;
+      /* نسبة التشغيل = المؤجرة ÷ (المؤجرة + المتاحة للتأجير) */
+      var rentable = rented + (agg.availRent || 0);
       return {
         snapshot_date: ref,
         branch: key,
@@ -139,18 +143,18 @@
         idle_cars: idle,
         available_cars: agg.available || 0,
         ready_cars: agg.ready || 0,
-        occupancy_rate: total ? Math.round((rented / total) * 1000) / 10 : 0,
+        occupancy_rate: rentable ? Math.round((rented / rentable) * 1000) / 10 : 0,
         avg_idle_days: idle ? Math.round((agg.idleDaysSum / idle) * 10) / 10 : 0,
         max_idle_days: idle ? (agg.idleDaysMax || 0) : 0,
         idle_loss: Math.round(agg.idleLoss || 0)
       };
     }
     var rows = Object.keys(byBranch).map(function (key) { return finalize(key, byBranch[key]); });
-    var all = { total: 0, rented: 0, idle: 0, available: 0, ready: 0, idleDaysSum: 0, idleDaysMax: 0, idleLoss: 0 };
+    var all = { total: 0, rented: 0, idle: 0, available: 0, availRent: 0, ready: 0, idleDaysSum: 0, idleDaysMax: 0, idleLoss: 0 };
     Object.keys(byBranch).forEach(function (key) {
       var a = byBranch[key];
       all.total += a.total; all.rented += a.rented; all.idle += a.idle;
-      all.available += a.available; all.ready += a.ready;
+      all.available += a.available; all.availRent += a.availRent; all.ready += a.ready;
       all.idleDaysSum += a.idleDaysSum;
       if (a.idleDaysMax > all.idleDaysMax) all.idleDaysMax = a.idleDaysMax;
       all.idleLoss += a.idleLoss;

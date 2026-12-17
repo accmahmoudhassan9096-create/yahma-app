@@ -403,6 +403,7 @@
     "carStatusMatch",
     "carStatusOut",
     "carStatusReady",
+    "isAvailableForRent",
     "cardDisplayStatus",
     "churnStats",
     "cityOfBranch",
